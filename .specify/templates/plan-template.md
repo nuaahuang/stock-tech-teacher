@@ -31,7 +31,12 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+- [ ] Performance-first rendering validated (60 FPS target, viewport rendering strategy, baseline latency goals defined)
+- [ ] Data authenticity and neutral wording enforced (simulation watermark + no investment-guidance language)
+- [ ] Teaching-first UX mode strategy documented (beginner/expert complexity split + focus guidance cues)
+- [ ] Chart lifecycle safety defined (ref-managed instances, unmount cleanup, bulk updates via `setData`)
+- [ ] Type safety + observability plan defined (strict TypeScript, performance marks, chart error boundary)
+- [ ] Mandatory stack aligned (Vue 3.4+, Vite 5.x, Lightweight Charts 4.x, Pinia 2.x, TypeScript 5.x, UnoCSS)
 
 ## Project Structure
 

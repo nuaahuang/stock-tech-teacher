@@ -114,6 +114,14 @@
 - **SC-003**: [User satisfaction metric, e.g., "90% of users successfully complete primary task on first attempt"]
 - **SC-004**: [Business metric, e.g., "Reduce support tickets related to [X] by 50%"]
 
+## Compliance & Safety Constraints *(mandatory)*
+
+- **CS-001**: All teaching/simulated chart views MUST display watermark text: "模拟数据，仅供教学使用".
+- **CS-002**: Product copy MUST avoid investment-guidance wording (e.g., "推荐", "买入", "必涨") and use neutral educational wording.
+- **CS-003**: UI MUST include the persistent risk disclaimer: "市场有风险，投资需谨慎".
+- **CS-004**: Scope MUST NOT include real-money trading interfaces or real-fund account connectivity.
+- **CS-005**: Any teaching case content MUST include a manual review checkpoint before release.
+
 ## Assumptions
 
 <!--
