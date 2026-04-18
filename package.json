@@ -1,0 +1,26 @@
+{
+  "name": "stock-tech-teacher",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc -b && vite build",
+    "preview": "vite preview",
+    "type-check": "vue-tsc --noEmit",
+    "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --fix --ignore-path .gitignore"
+  },
+  "dependencies": {
+    "pinia": "^2.2.8",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@unocss/reset": "^0.65.4",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "lightweight-charts": "^4.2.2",
+    "typescript": "~5.6.3",
+    "unocss": "^0.65.4",
+    "vite": "^6.0.7",
+    "vue-tsc": "^2.2.0"
+  }
+}

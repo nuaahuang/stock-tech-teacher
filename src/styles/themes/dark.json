@@ -1,0 +1,23 @@
+{
+  "name": "dark",
+  "type": "dark",
+  "colors": {
+    "primary": "#2196f3",
+    "secondary": "#21cbf3",
+    "background": "#1a1a2e",
+    "surface": "#16213e",
+    "surfaceVariant": "#0f3460",
+    "text": "#e0e0e0",
+    "textSecondary": "#888888",
+    "border": "rgba(255, 255, 255, 0.1)",
+    "bullish": "#26a69a",
+    "bearish": "#ef5350",
+    "volume": "#808080"
+  },
+  "chart": {
+    "background": "#1a1a2e",
+    "grid": "rgba(255, 255, 255, 0.05)",
+    "crosshair": "rgba(255, 255, 255, 0.3)",
+    "text": "#888888"
+  }
+}

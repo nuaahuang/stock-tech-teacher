@@ -1,0 +1,53 @@
+.indicator-line {
+  fill: none;
+  stroke-width: 1.5;
+}
+
+.indicator-ma5 {
+  stroke: #e91e63;
+}
+
+.indicator-ma10 {
+  stroke: #9c27b0;
+}
+
+.indicator-ma20 {
+  stroke: #673ab7;
+}
+
+.indicator-macd {
+  stroke-width: 2;
+}
+
+.indicator-macd-line {
+  stroke: #2196f3;
+}
+
+.indicator-signal-line {
+  stroke: #ff9800;
+}
+
+.indicator-histogram-positive {
+  fill: #26a69a;
+}
+
+.indicator-histogram-negative {
+  fill: #ef5350;
+}
+
+.indicator-tooltip {
+  position: absolute;
+  padding: 8px 12px;
+  background: rgba(0, 0, 0, 0.8);
+  border-radius: 4px;
+  font-size: 12px;
+  color: #e0e0e0;
+  pointer-events: none;
+  z-index: 100;
+}
+
+.indicator-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  opacity: 0.7;
+}

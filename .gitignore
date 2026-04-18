@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+
+# TypeScript build info
+*.tsbuildinfo
+
+# Editor
+.DS_Store
+*.local
+
+# Logs
+*.log
+npm-debug.log*
