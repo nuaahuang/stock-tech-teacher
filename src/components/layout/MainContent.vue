@@ -6,6 +6,9 @@ import WelcomePage from '@/components/common/WelcomePage.vue';
 const MacdTeachingPage = defineAsyncComponent(() => 
   import('@/components/macd/MacdTeachingPage.vue')
 );
+const MaPage = defineAsyncComponent(() => 
+  import('@/components/ma/MaPage.vue')
+);
 
 interface Props {
   activeNavId: string;
@@ -19,6 +22,7 @@ const props = defineProps<Props>();
 // 页面组件映射
 const pageComponents: Record<string, any> = {
   macd: MacdTeachingPage,
+  ma: MaPage,
   // 其他页面可以继续添加
 };
 
