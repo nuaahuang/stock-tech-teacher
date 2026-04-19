@@ -227,6 +227,7 @@ onUnmounted(() => {
   max-width: 340px;
   flex-shrink: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   background: var(--surface);
   padding: 16px 0 0 0;
   /* 无线条铁律: 无border-left, 用色调偏移 */
