@@ -42,6 +42,26 @@ function getDifficultyLabel(difficulty: CaseDifficulty): string {
 function getDifficultyColor(difficulty: CaseDifficulty): string {
   return DIFFICULTY_COLORS[difficulty] || '#44474E'
 }
+
+// 芯片颜色映射
+const CHIP_COLORS: Record<string, string> = {
+  ma5: '#94A3B8',
+  ma10: '#3B82F6',
+  ma20: '#8B5CF6',
+  ma60: '#F59E0B',
+  dif: '#2962FF',
+  dea: '#E65100',
+  histogram: '#2E7D32',
+  zeroAxis: '#44474E',
+}
+
+function getChipColor(key: string): Record<string, string> {
+  return { '--dot-color': CHIP_COLORS[key] || '#44474E' }
+}
+
+function getChipLabel(key: string): string {
+  return key.toUpperCase()
+}
 </script>
 
 <template>
@@ -102,19 +122,16 @@ function getDifficultyColor(difficulty: CaseDifficulty): string {
     <section v-if="Object.keys(visibility).length > 0" class="section card">
       <h3 class="section-title">显示</h3>
       <div class="visibility-list">
-        <label
+        <button
           v-for="(visible, key) in visibility"
           :key="key"
-          class="visibility-item"
+          class="visibility-chip"
+          :class="{ active: visible }"
+          @click="emit('update:visibility', { ...visibility, [key]: !visible })"
         >
-          <input
-            type="checkbox"
-            :checked="visible"
-            class="visibility-checkbox"
-            @change="emit('update:visibility', { ...visibility, [key]: ($event.target as HTMLInputElement).checked })"
-          />
-          <span class="visibility-label">{{ String(key).toUpperCase() }}</span>
-        </label>
+          <span class="chip-dot" :class="{ on: visible }" :style="getChipColor(String(key))" />
+          <span class="chip-label">{{ getChipLabel(String(key)) }}</span>
+        </button>
       </div>
     </section>
 
@@ -306,31 +323,65 @@ function getDifficultyColor(difficulty: CaseDifficulty): string {
   font-family: 'Inter', sans-serif;
 }
 
-/* 可见性开关 */
+/* 可见性开关 - chip 样式 */
 .visibility-list {
   display: flex;
+  gap: 6px;
   flex-wrap: wrap;
-  gap: 8px;
 }
 
-.visibility-item {
+.visibility-chip {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--surface-container-low);
+  border: 1px solid transparent;
   cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
 }
 
-.visibility-checkbox {
-  width: 14px;
-  height: 14px;
-  cursor: pointer;
+.visibility-chip:hover {
+  background: var(--surface-container-high);
 }
 
-.visibility-label {
-  font-size: 11px;
+.visibility-chip.active {
+  border-color: color-mix(in srgb, var(--primary) 20%, transparent);
+  background: var(--surface-container-low);
+}
+
+.visibility-chip:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 30%, transparent);
+}
+
+/* 发光指示点 */
+.chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--outline-variant) 30%, transparent);
+  transition: all 0.15s;
+}
+
+.chip-dot.on {
+  background: var(--dot-color);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--dot-color) 35%, transparent);
+}
+
+.chip-label {
+  font-size: 10px;
   font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
   color: var(--on-surface-variant);
   font-family: 'Inter', sans-serif;
+}
+
+.visibility-chip.active .chip-label {
+  color: var(--on-surface);
 }
 
 /* 学习要点 */

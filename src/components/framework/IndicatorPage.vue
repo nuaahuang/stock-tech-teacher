@@ -104,6 +104,7 @@ onUnmounted(() => {
               :indicator-data="chartData.indicatorData"
               :features="features"
               :highlight-index="highlightIndex"
+              :visibility="indicatorStore.visibility"
               @clear-highlight="handleClearHighlight"
             />
           </div>
@@ -149,6 +150,7 @@ onUnmounted(() => {
               :indicator-data="chartData.indicatorData"
               :features="features"
               :highlight-index="highlightIndex"
+              :visibility="indicatorStore.visibility"
               @clear-highlight="handleClearHighlight"
             />
           </div>

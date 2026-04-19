@@ -2,11 +2,13 @@
 /**
  * MA 移动平均线教学图表组件
  * 整合 K线图表和 MA 均线指标
+ * 支持特征点高亮、星星标记、居中滚动
  */
 
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import type { CandlestickData, LineData } from '@/core/charts/types'
 import type { Feature } from '@/components/framework/types'
+import { MAFeatureType, FEATURE_HIGHLIGHT_COLORS } from '@/core/ma/types'
 
 const props = withDefaults(defineProps<{
   /** K线数据 */
@@ -33,7 +35,6 @@ const props = withDefaults(defineProps<{
     ma10?: boolean
     ma20?: boolean
     ma60?: boolean
-    priceLabel?: boolean
   }
 }>(), {
   theme: 'dark',
@@ -44,7 +45,6 @@ const props = withDefaults(defineProps<{
     ma10: true,
     ma20: true,
     ma60: true,
-    priceLabel: true,
   }),
 })
 
@@ -59,12 +59,17 @@ const chartContainer = ref<HTMLElement | null>(null)
 // 图表实例
 let chart: any = null
 let candlestickSeries: any = null
+let highlightLineSeries: any = null
 let ma5Series: any = null
 let ma10Series: any = null
 let ma20Series: any = null
 let ma60Series: any = null
 let playheadSeries: any = null
 let resizeObserver: ResizeObserver | null = null
+
+// 当前高亮的特征索引
+let highlightedFeatureIndex: number | null = null
+let allHighlightedIndices: number[] = []
 
 // MA 颜色配置
 const MA_COLORS = {
@@ -74,18 +79,62 @@ const MA_COLORS = {
   ma60: '#F59E0B',
 }
 
-// 主题颜色
+// 主题颜色（与 MACD 保持一致）
 const THEME_COLORS = {
   dark: {
-    backgroundColor: '#1a1a2e',
-    textColor: '#9ca3af',
-    gridColor: 'rgba(255, 255, 255, 0.06)',
+    backgroundColor: '#FFFFFF',
+    textColor: '#44474E',
+    gridColor: 'rgba(227, 229, 232, 0.12)',
+    borderColor: 'rgba(195, 197, 216, 0.1)',
+    watermarkColor: 'rgba(0, 0, 0, 0.08)',
+    klineUpColor: '#ef5350',
+    klineDownColor: '#26a69a',
   },
   light: {
     backgroundColor: '#FFFFFF',
-    textColor: '#6b7280',
-    gridColor: 'rgba(0, 0, 0, 0.06)',
+    textColor: '#44474E',
+    gridColor: 'rgba(227, 229, 232, 0.12)',
+    borderColor: 'rgba(195, 197, 216, 0.1)',
+    watermarkColor: 'rgba(0, 0, 0, 0.08)',
+    klineUpColor: '#ef5350',
+    klineDownColor: '#26a69a',
   },
+}
+
+// 特征类型对应的高亮颜色
+const featureTypeHighlightColors: Record<string, string> = {
+  [MAFeatureType.GoldenCross]: '#FFD700',
+  [MAFeatureType.DeathCross]: '#EF4444',
+  [MAFeatureType.BullishAlignment]: '#10B981',
+  [MAFeatureType.BearishAlignment]: '#EF4444',
+  [MAFeatureType.MaSupport]: '#10B981',
+  [MAFeatureType.MaResistance]: '#EF4444',
+  [MAFeatureType.MaConvergence]: '#F59E0B',
+  [MAFeatureType.MaDivergence]: '#3B82F6',
+  [MAFeatureType.MaEntanglement]: '#94A3B8',
+  [MAFeatureType.GranvilleBuy1]: '#10B981',
+  [MAFeatureType.GranvilleBuy2]: '#10B981',
+  [MAFeatureType.GranvilleBuy3]: '#10B981',
+  [MAFeatureType.GranvilleBuy4]: '#10B981',
+  [MAFeatureType.GranvilleSell1]: '#EF4444',
+  [MAFeatureType.GranvilleSell2]: '#EF4444',
+  [MAFeatureType.GranvilleSell3]: '#EF4444',
+  [MAFeatureType.GranvilleSell4]: '#EF4444',
+}
+
+/**
+ * 滚动图表到最左侧
+ */
+function scrollToLeft() {
+  if (!chart) return
+  chart.timeScale().fitContent()
+  const logicalRange = chart.timeScale().getVisibleLogicalRange()
+  if (logicalRange) {
+    chart.timeScale().setVisibleLogicalRange({
+      from: -2,
+      to: logicalRange.to,
+    })
+  }
 }
 
 /**
@@ -94,25 +143,40 @@ const THEME_COLORS = {
 function initChart() {
   if (!chartContainer.value) return
 
+  const tryInit = () => {
+    if (!chartContainer.value || chartContainer.value.clientWidth === 0 || chartContainer.value.clientHeight === 0) {
+      setTimeout(tryInit, 50)
+      return
+    }
+    doInitChart()
+  }
+
+  tryInit()
+}
+
+function doInitChart() {
   performance.mark('ma-chart-init-start')
 
-  // 动态导入 lightweight-charts
   import('lightweight-charts').then((module) => {
     const { createChart } = module
 
-    // 创建图表
+    // 组件可能已卸载
+    if (!chartContainer.value) return
+
+    const themeColors = THEME_COLORS[props.theme || 'dark']
+
     const container = chartContainer.value as HTMLElement
     chart = createChart(container, {
-      width: container.clientWidth,
+      width: container.clientWidth || 800,
       height: container.clientHeight || 400,
       layout: {
-        background: { color: THEME_COLORS[props.theme || 'dark'].backgroundColor },
-        textColor: THEME_COLORS[props.theme || 'dark'].textColor,
+        background: { color: themeColors.backgroundColor },
+        textColor: themeColors.textColor,
         attributionLogo: false,
       },
       grid: {
-        vertLines: { color: THEME_COLORS[props.theme || 'dark'].gridColor },
-        horzLines: { color: THEME_COLORS[props.theme || 'dark'].gridColor },
+        vertLines: { color: themeColors.gridColor },
+        horzLines: { color: themeColors.gridColor },
       },
       crosshair: {
         mode: 1,
@@ -120,22 +184,35 @@ function initChart() {
       timeScale: {
         timeVisible: true,
         secondsVisible: false,
+        borderColor: themeColors.borderColor,
+        rightOffset: 12,
       },
       rightPriceScale: {
-        borderColor: 'rgba(197, 203, 206, 0.2)',
+        borderColor: themeColors.borderColor,
       },
     })
 
-    // 添加 K 线系列（使用旧版 API）
+    // K 线系列
     candlestickSeries = chart.addCandlestickSeries({
-      upColor: '#26a69a',
-      downColor: '#ef5350',
-      borderVisible: false,
-      wickUpColor: '#26a69a',
-      wickDownColor: '#ef5350',
+      upColor: themeColors.klineUpColor,
+      downColor: themeColors.klineDownColor,
+      borderUpColor: themeColors.klineUpColor,
+      borderDownColor: themeColors.klineDownColor,
+      wickUpColor: themeColors.klineUpColor,
+      wickDownColor: themeColors.klineDownColor,
     })
 
-    // 添加 MA5 系列
+    // 特征点高亮垂直线
+    highlightLineSeries = chart.addLineSeries({
+      color: '#FFD700',
+      lineWidth: 2,
+      lineStyle: 0,
+      visible: false,
+      priceLineVisible: false,
+      lastValueVisible: false,
+    })
+
+    // MA 系列
     ma5Series = chart.addLineSeries({
       color: MA_COLORS.ma5,
       lineWidth: 1,
@@ -144,7 +221,6 @@ function initChart() {
       title: 'MA5',
     })
 
-    // 添加 MA10 系列
     ma10Series = chart.addLineSeries({
       color: MA_COLORS.ma10,
       lineWidth: 1,
@@ -153,7 +229,6 @@ function initChart() {
       title: 'MA10',
     })
 
-    // 添加 MA20 系列
     ma20Series = chart.addLineSeries({
       color: MA_COLORS.ma20,
       lineWidth: 2,
@@ -162,7 +237,6 @@ function initChart() {
       title: 'MA20',
     })
 
-    // 添加 MA60 系列
     ma60Series = chart.addLineSeries({
       color: MA_COLORS.ma60,
       lineWidth: 2,
@@ -171,7 +245,7 @@ function initChart() {
       title: 'MA60',
     })
 
-    // 添加播放线
+    // 播放线
     playheadSeries = chart.addLineSeries({
       color: '#0049DB',
       lineWidth: 1,
@@ -180,20 +254,7 @@ function initChart() {
       lastValueVisible: false,
     })
 
-    // 设置数据
-    updateData()
-
-    // 监听时间轴变化
-    chart.timeScale().subscribeVisibleLogicalRangeChange((range: any) => {
-      if (range) {
-        emit('timeRangeChange', {
-          from: '',
-          to: '',
-        })
-      }
-    })
-
-    // 设置 resize 监听
+    // resize 监听
     const containerEl = chartContainer.value as HTMLElement
     resizeObserver = new ResizeObserver(() => {
       if (chart && containerEl) {
@@ -204,6 +265,14 @@ function initChart() {
       }
     })
     resizeObserver.observe(containerEl)
+
+    // 如果有数据，立即设置
+    if (props.klineData && props.klineData.length > 0) {
+      updateData()
+      nextTick(() => {
+        setTimeout(scrollToLeft, 50)
+      })
+    }
 
     emit('ready')
     performance.mark('ma-chart-init-end')
@@ -217,14 +286,11 @@ function initChart() {
 function updateData() {
   if (!candlestickSeries || !ma5Series || !ma10Series || !ma20Series || !ma60Series) return
 
-  // 设置 K 线数据
   if (props.klineData && props.klineData.length > 0) {
     candlestickSeries.setData(props.klineData)
   }
 
-  // 设置 MA 数据
   if (props.maData && props.maData.length > 0) {
-    // MA5
     if (props.visibility?.ma5 !== false) {
       const ma5Data: LineData[] = props.maData
         .filter(d => d.ma5 != null && !isNaN(d.ma5))
@@ -232,7 +298,6 @@ function updateData() {
       ma5Series.setData(ma5Data)
     }
 
-    // MA10
     if (props.visibility?.ma10 !== false) {
       const ma10Data: LineData[] = props.maData
         .filter(d => d.ma10 != null && !isNaN(d.ma10))
@@ -240,7 +305,6 @@ function updateData() {
       ma10Series.setData(ma10Data)
     }
 
-    // MA20
     if (props.visibility?.ma20 !== false) {
       const ma20Data: LineData[] = props.maData
         .filter(d => d.ma20 != null && !isNaN(d.ma20))
@@ -248,7 +312,6 @@ function updateData() {
       ma20Series.setData(ma20Data)
     }
 
-    // MA60
     if (props.visibility?.ma60 !== false) {
       const ma60Data: LineData[] = props.maData
         .filter(d => d.ma60 != null && !isNaN(d.ma60))
@@ -256,9 +319,6 @@ function updateData() {
       ma60Series.setData(ma60Data)
     }
   }
-
-  // 适应时间范围
-  chart.timeScale().fitContent()
 }
 
 /**
@@ -266,26 +326,116 @@ function updateData() {
  */
 function scrollToPosition(index: number) {
   if (!chart || !props.klineData) return
-  
   if (index >= 0 && index < props.klineData.length) {
     chart.timeScale().scrollToPosition(index, true)
   }
 }
 
 /**
- * 滚动到特征点
+ * 滚动到特征点位置并高亮（与 MACD 逻辑一致：居中显示 + 星星标记 + 高亮所有同类）
  */
-function scrollToFeature(index: number) {
-  scrollToPosition(index)
+function scrollToFeature(klineIndex: number) {
+  if (!chart || !props.klineData || props.klineData.length === 0) return
+  if (klineIndex < 0 || klineIndex >= props.klineData.length) return
+
+  // 居中显示目标位置
+  const logicalRange = chart.timeScale().getVisibleLogicalRange()
+  if (logicalRange) {
+    const visibleBars = logicalRange.to - logicalRange.from
+    const targetFrom = klineIndex - Math.floor(visibleBars / 2)
+    chart.timeScale().setVisibleLogicalRange({
+      from: Math.max(0, targetFrom),
+      to: Math.max(0, targetFrom) + visibleBars,
+    })
+  } else {
+    chart.timeScale().scrollToPosition(klineIndex, true)
+  }
+
+  // 获取特征类型确定高亮颜色
+  const feature = props.features?.find(f => f.index === klineIndex)
+  const color = feature ? (featureTypeHighlightColors[feature.type] || '#FFD700') : '#FFD700'
+
+  // 高亮所有同类特征点
+  highlightFeature(klineIndex, color, true)
+}
+
+/**
+ * 高亮指定位置的特征点 — 使用 Markers 星星标记 + 垂直高亮线
+ */
+function highlightFeature(klineIndex: number, color: string = '#FFD700', highlightAllSameType: boolean = false) {
+  if (!candlestickSeries || !props.klineData || props.klineData.length === 0) return
+
+  const kline = props.klineData[klineIndex]
+  if (!kline) return
+
+  // 检查当前特征类型
+  const currentFeature = props.features?.find(f => f.index === klineIndex)
+  const featureType = currentFeature?.type
+
+  // 需要高亮的索引列表
+  let indicesToHighlight: number[] = [klineIndex]
+
+  // 高亮所有同类特征点
+  if (highlightAllSameType && featureType && props.features) {
+    const sameTypeFeatures = props.features.filter(f => f.type === featureType)
+    indicesToHighlight = sameTypeFeatures.map(f => f.index)
+    indicesToHighlight.sort((a, b) => a - b)
+  }
+
+  allHighlightedIndices = indicesToHighlight
+
+  // 创建星星 markers（时间必须升序）
+  const markers: any[] = indicesToHighlight.map((idx) => {
+    const k = props.klineData![idx]
+    if (!k) return null
+    return {
+      time: k.time as any,
+      position: 'aboveBar',
+      color: color,
+      shape: 'arrowUp',
+      text: '★',
+      size: 2,
+    }
+  }).filter(Boolean)
+
+  candlestickSeries.setMarkers(markers)
+
+  // 绘制高亮垂直线
+  if (highlightLineSeries) {
+    const k = props.klineData[klineIndex]
+    if (k) {
+      const priceTop = k.high + (k.high - k.low) * 3
+      const priceBottom = k.low - (k.high - k.low) * 3
+      const nextIndex = klineIndex + 1
+      const nextTime = nextIndex < props.klineData.length ? props.klineData[nextIndex].time as any : undefined
+      const lineData: any[] = [{ time: k.time as any, value: priceBottom }]
+      if (nextTime) {
+        lineData.push({ time: nextTime, value: priceTop })
+      }
+      highlightLineSeries.setData(lineData)
+      highlightLineSeries.applyOptions({ color, visible: true })
+    }
+  }
+
+  highlightedFeatureIndex = klineIndex
 }
 
 /**
  * 清除高亮
  */
 function clearHighlight() {
+  if (candlestickSeries) {
+    candlestickSeries.setMarkers([])
+  }
+  if (highlightLineSeries) {
+    highlightLineSeries.setData([])
+    highlightLineSeries.applyOptions({ visible: false })
+  }
   if (playheadSeries) {
     playheadSeries.setData([])
   }
+  highlightedFeatureIndex = null
+  allHighlightedIndices = []
 }
 
 /**
@@ -302,7 +452,6 @@ function destroyChart() {
   }
 }
 
-// 生命周期
 onMounted(() => {
   initChart()
 })
@@ -311,18 +460,19 @@ onUnmounted(() => {
   destroyChart()
 })
 
-// 监听数据变化
 watch(
   () => [props.klineData, props.maData],
   () => {
     if (chart) {
       updateData()
+      nextTick(() => {
+        setTimeout(scrollToLeft, 50)
+      })
     }
   },
   { deep: true }
 )
 
-// 监听主题变化
 watch(
   () => props.theme,
   () => {
@@ -333,65 +483,65 @@ watch(
   }
 )
 
-// 监听可见性变化
 watch(
   () => props.visibility,
   () => {
     if (chart) {
-      updateData()
+      updateVisibility()
     }
   },
   { deep: true }
 )
 
+/**
+ * 更新可见性（控制各条均线的显示/隐藏）
+ */
+function updateVisibility() {
+  const v = props.visibility ?? {}
+  if (ma5Series) ma5Series.applyOptions({ visible: v.ma5 !== false })
+  if (ma10Series) ma10Series.applyOptions({ visible: v.ma10 !== false })
+  if (ma20Series) ma20Series.applyOptions({ visible: v.ma20 !== false })
+  if (ma60Series) ma60Series.applyOptions({ visible: v.ma60 !== false })
+}
+
 defineExpose({
   scrollToPosition,
   scrollToFeature,
+  highlightFeature,
   clearHighlight,
 })
 </script>
 
 <template>
-  <div class="ma-chart">
+  <div class="ma-chart-root">
     <div ref="chartContainer" class="chart-container" />
-    <!-- MA 图例 -->
-    <div class="ma-legend">
-      <span class="legend-item" style="color: #94A3B8;">MA5</span>
-      <span class="legend-item" style="color: #3B82F6;">MA10</span>
-      <span class="legend-item" style="color: #8B5CF6;">MA20</span>
-      <span class="legend-item" style="color: #F59E0B;">MA60</span>
-    </div>
+    <!-- 水印 -->
+    <div class="watermark">模拟数据，仅供教学使用</div>
   </div>
 </template>
 
 <style scoped>
-.ma-chart {
+.ma-chart-root {
   position: relative;
   width: 100%;
   height: 100%;
+  background: #FFFFFF;
+  border-radius: 8px;
 }
 
 .chart-container {
   width: 100%;
   height: 100%;
-  min-height: 300px;
 }
 
-.ma-legend {
+.watermark {
   position: absolute;
-  top: 24px;
-  left: 60px;
-  display: flex;
-  gap: 12px;
-  font-size: 11px;
-  font-weight: 600;
+  bottom: 16px;
+  right: 12px;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.08);
   pointer-events: none;
+  user-select: none;
   z-index: 10;
-}
-
-.legend-item {
-  padding: 2px 6px;
-  background: rgba(0, 0, 0, 0.3);
-  border-radius: 3px;
 }
 </style>

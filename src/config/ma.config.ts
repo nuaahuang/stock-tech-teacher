@@ -68,7 +68,6 @@ export const maConfig: IndicatorConfig = {
     ma10: true,
     ma20: true,
     ma60: true,
-    priceLabel: true,
   },
 
   featureTypes: [
