@@ -14,7 +14,10 @@ export async function getCaseMetadata(indicatorId: string): Promise<CaseMeta[]> 
       const { getCaseMetadata: getMacdMetadata } = await import(`@/core/${indicatorId}/dataGenerator`)
       return getMacdMetadata()
     }
-    // 后续添加其他指标...
+    case 'ma': {
+      const { getCaseMetadata: getMaMetadata } = await import(`@/core/${indicatorId}/dataGenerator`)
+      return getMaMetadata()
+    }
     default:
       console.warn(`未找到指标 ${indicatorId} 的数据生成器`)
       return []
@@ -33,12 +36,23 @@ export async function getCaseById(indicatorId: string, caseId: string): Promise<
         // 适配：将 macdData 转换为 indicatorData
         return {
           ...caseData,
-          indicatorData: caseData.macdData as unknown as IndicatorData[],
+          indicatorData: (caseData as any).macdData as IndicatorData[],
         }
       }
       return null
     }
-    // 后续添加其他指标...
+    case 'ma': {
+      const { getCaseById: getMaCase } = await import(`@/core/${indicatorId}/dataGenerator`)
+      const caseData = getMaCase(caseId)
+      if (caseData) {
+        // 适配：将 maData 转换为 indicatorData
+        return {
+          ...caseData,
+          indicatorData: (caseData as any).maData as IndicatorData[],
+        }
+      }
+      return null
+    }
     default:
       console.warn(`未找到指标 ${indicatorId} 的数据生成器`)
       return null
@@ -58,7 +72,10 @@ export async function calculateIndicator(
       const { calculateMACD } = await import(`@/core/indicators/macd`)
       return calculateMACD(klines, params)
     }
-    // 后续添加其他指标...
+    case 'ma': {
+      const { calculateMA } = await import(`@/core/indicators/ma`)
+      return calculateMA(klines, params) as IndicatorData[]
+    }
     default:
       return []
   }
