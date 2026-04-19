@@ -12,29 +12,10 @@ import SubIndicatorToggle from './SubIndicatorToggle.vue'
 const macdStore = useMacdStore()
 const caseStore = useCaseStore()
 
-// 当前案例信息
 const currentCase = computed(() => caseStore.currentCase)
+const learningPoints = computed(() => currentCase.value?.learningPoints ?? [])
+const teachingTips = computed(() => currentCase.value?.teachingTips ?? [])
 
-// 主题
-const isDark = computed(() => macdStore.theme === 'dark')
-
-/**
- * 学习要点列表
- */
-const learningPoints = computed(() => {
-  return currentCase.value?.learningPoints ?? []
-})
-
-/**
- * 教学提示列表
- */
-const teachingTips = computed(() => {
-  return currentCase.value?.teachingTips ?? []
-})
-
-/**
- * 获取难度标签
- */
 function getDifficultyLabel(difficulty: string): string {
   const labels: Record<string, string> = {
     beginner: '入门',
@@ -45,22 +26,19 @@ function getDifficultyLabel(difficulty: string): string {
   return labels[difficulty] || difficulty
 }
 
-/**
- * 获取难度颜色
- */
 function getDifficultyColor(difficulty: string): string {
   const colors: Record<string, string> = {
-    beginner: '#4CAF50',
-    elementary: '#2196F3',
-    intermediate: '#FF9800',
-    advanced: '#F44336',
+    beginner: '#3fb950',
+    elementary: '#58a6ff',
+    intermediate: '#d29922',
+    advanced: '#f85149',
   }
-  return colors[difficulty] || '#888888'
+  return colors[difficulty] || '#8b949e'
 }
 </script>
 
 <template>
-  <div class="macd-info-panel" :class="{ dark: isDark, light: !isDark }">
+  <div class="info-panel">
     <!-- 案例标题区 -->
     <div class="case-header">
       <h2 class="case-title">{{ currentCase?.name || 'MACD 指标教学' }}</h2>
@@ -68,29 +46,28 @@ function getDifficultyColor(difficulty: string): string {
       <div v-if="currentCase" class="case-badges">
         <span
           class="difficulty-badge"
-          :style="{ backgroundColor: getDifficultyColor(currentCase.difficulty) }"
+          :style="{ '--badge-color': getDifficultyColor(currentCase.difficulty) }"
         >
           {{ getDifficultyLabel(currentCase.difficulty) }}
         </span>
-        <span class="category-badge">{{ currentCase.category }}</span>
       </div>
     </div>
 
     <!-- 指标定义区 -->
     <section class="section">
       <h3 class="section-title">指标定义</h3>
-      <div class="indicator-definitions">
-        <div class="definition-item">
-          <span class="def-label">DIF</span>
-          <span class="def-value">快线 = EMA(close, 12) - EMA(close, 26)</span>
+      <div class="definitions">
+        <div class="def-row">
+          <span class="def-key dif">DIF</span>
+          <span class="def-formula">EMA(12) - EMA(26)</span>
         </div>
-        <div class="definition-item">
-          <span class="def-label">DEA</span>
-          <span class="def-value">慢线 = EMA(DIF, 9)</span>
+        <div class="def-row">
+          <span class="def-key dea">DEA</span>
+          <span class="def-formula">EMA(DIF, 9)</span>
         </div>
-        <div class="definition-item">
-          <span class="def-label">MACD</span>
-          <span class="def-value">柱 = (DIF - DEA) × 2</span>
+        <div class="def-row">
+          <span class="def-key macd">MACD</span>
+          <span class="def-formula">(DIF - DEA) × 2</span>
         </div>
       </div>
     </section>
@@ -98,21 +75,20 @@ function getDifficultyColor(difficulty: string): string {
     <!-- 参数控制区 -->
     <section class="section">
       <h3 class="section-title">参数设置</h3>
-      <div class="param-controls">
-        <div class="param-item">
-          <label class="param-label">快速EMA</label>
-          <div class="param-value">{{ macdStore.params.fastPeriod }}</div>
+      <div class="params">
+        <div class="param-card">
+          <span class="param-val">{{ macdStore.params.fastPeriod }}</span>
+          <span class="param-name">快线</span>
         </div>
-        <div class="param-item">
-          <label class="param-label">慢速EMA</label>
-          <div class="param-value">{{ macdStore.params.slowPeriod }}</div>
+        <div class="param-card">
+          <span class="param-val">{{ macdStore.params.slowPeriod }}</span>
+          <span class="param-name">慢线</span>
         </div>
-        <div class="param-item">
-          <label class="param-label">信号周期</label>
-          <div class="param-value">{{ macdStore.params.signalPeriod }}</div>
+        <div class="param-card">
+          <span class="param-val">{{ macdStore.params.signalPeriod }}</span>
+          <span class="param-name">信号</span>
         </div>
       </div>
-      <p class="param-hint">参数已在数据生成时固定，教学演示使用标准参数</p>
     </section>
 
     <!-- 子指标开关区 -->
@@ -124,167 +100,190 @@ function getDifficultyColor(difficulty: string): string {
     <!-- 核心要点区 -->
     <section class="section">
       <h3 class="section-title">学习要点</h3>
-      <ul class="learning-points">
+      <ul class="points">
         <li v-for="(point, index) in learningPoints" :key="index" class="point-item">
-          <span class="point-number">{{ index + 1 }}</span>
+          <span class="point-num">{{ index + 1 }}</span>
           <span class="point-text">{{ point }}</span>
         </li>
       </ul>
     </section>
 
     <!-- 教学提示区 -->
-    <section class="section">
+    <section v-if="teachingTips.length > 0" class="section">
       <h3 class="section-title">教学提示</h3>
-      <ul class="teaching-tips">
+      <ul class="tips">
         <li v-for="(tip, index) in teachingTips" :key="index" class="tip-item">
-          <span class="tip-icon">💡</span>
           <span class="tip-text">{{ tip }}</span>
         </li>
       </ul>
     </section>
 
     <!-- 风险提示 -->
-    <div class="risk-disclaimer">
-      <p>⚠️ 投资有风险，入市需谨慎</p>
-      <p class="disclaimer-text">{{ currentCase?.tradingAdvice || '本教学案例仅供学习研究，不构成任何投资建议。' }}</p>
+    <div class="risk-notice">
+      <div class="risk-icon">!</div>
+      <div class="risk-content">
+        <p class="risk-title">投资有风险，入市需谨慎</p>
+        <p class="risk-desc">{{ currentCase?.tradingAdvice || '本教学案例仅供学习研究，不构成任何投资建议。' }}</p>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.macd-info-panel {
-  padding: 20px;
+.info-panel {
+  padding: 20px 16px;
   height: 100%;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
+  color: #c9d1d9;
 }
 
-.macd-info-panel.dark {
-  background: #1a1a2e;
-  color: #e0e0e0;
+.info-panel::-webkit-scrollbar {
+  width: 3px;
 }
-
-.macd-info-panel.light {
-  background: #ffffff;
-  color: #333333;
+.info-panel::-webkit-scrollbar-thumb {
+  background: rgba(88, 166, 255, 0.15);
+  border-radius: 3px;
 }
 
 /* 案例标题区 */
 .case-header {
-  padding-bottom: 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 14px;
+  border-bottom: 1px solid rgba(48, 54, 61, 0.6);
 }
 
 .case-title {
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 600;
-  margin: 0 0 4px 0;
+  margin: 0 0 3px 0;
+  color: #e6edf3;
+  letter-spacing: -0.01em;
 }
 
 .case-subtitle {
-  font-size: 14px;
-  opacity: 0.7;
-  margin: 0 0 12px 0;
+  font-size: 12px;
+  color: #8b949e;
+  margin: 0 0 10px 0;
 }
 
 .case-badges {
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .difficulty-badge {
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  color: white;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--badge-color);
+  background: color-mix(in srgb, var(--badge-color) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--badge-color) 25%, transparent);
 }
 
-.category-badge {
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-/* 通用区域样式 */
+/* 通用区域 */
 .section {
-  padding: 12px 0;
+  padding: 0;
 }
 
 .section-title {
-  font-size: 14px;
+  font-size: 11px;
   font-weight: 600;
-  margin: 0 0 12px 0;
-  color: #2196F3;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin: 0 0 10px 0;
+  color: #8b949e;
 }
 
 /* 指标定义 */
-.indicator-definitions {
+.definitions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
-.definition-item {
+.def-row {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: rgba(22, 27, 34, 0.8);
+  border-radius: 6px;
+  border: 1px solid rgba(48, 54, 61, 0.4);
 }
 
-.def-label {
-  font-weight: 600;
-  min-width: 50px;
-  color: #2962FF;
+.def-key {
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 40px;
+  text-align: center;
+  padding: 2px 0;
+  border-radius: 3px;
 }
 
-.def-value {
+.def-key.dif {
+  color: #58a6ff;
+  background: rgba(88, 166, 255, 0.1);
+}
+
+.def-key.dea {
+  color: #f0883e;
+  background: rgba(240, 136, 62, 0.1);
+}
+
+.def-key.macd {
+  color: #3fb950;
+  background: rgba(63, 185, 80, 0.1);
+}
+
+.def-formula {
   font-size: 12px;
-  opacity: 0.8;
-  font-family: monospace;
+  font-family: 'SF Mono', 'Cascadia Code', monospace;
+  color: #8b949e;
 }
 
 /* 参数控制 */
-.param-controls {
+.params {
   display: flex;
-  gap: 16px;
+  gap: 8px;
 }
 
-.param-item {
+.param-card {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  padding: 10px 8px;
+  background: rgba(22, 27, 34, 0.8);
+  border: 1px solid rgba(48, 54, 61, 0.4);
+  border-radius: 8px;
 }
 
-.param-label {
-  font-size: 11px;
-  opacity: 0.7;
+.param-val {
+  font-size: 20px;
+  font-weight: 700;
+  color: #58a6ff;
+  font-variant-numeric: tabular-nums;
 }
 
-.param-value {
-  font-size: 18px;
-  font-weight: 600;
-  color: #FF6D00;
-}
-
-.param-hint {
-  font-size: 11px;
-  opacity: 0.5;
-  margin-top: 8px;
-  font-style: italic;
+.param-name {
+  font-size: 10px;
+  color: #8b949e;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 /* 学习要点 */
-.learning-points {
+.points {
   list-style: none;
   padding: 0;
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .point-item {
@@ -293,70 +292,86 @@ function getDifficultyColor(difficulty: string): string {
   gap: 8px;
 }
 
-.point-number {
+.point-num {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #2196F3;
-  color: white;
-  font-size: 11px;
-  font-weight: 600;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: rgba(88, 166, 255, 0.12);
+  color: #58a6ff;
+  font-size: 10px;
+  font-weight: 700;
   flex-shrink: 0;
+  margin-top: 1px;
 }
 
 .point-text {
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #c9d1d9;
 }
 
 /* 教学提示 */
-.teaching-tips {
+.tips {
   list-style: none;
   padding: 0;
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
 }
 
 .tip-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 12px;
-  opacity: 0.8;
-}
-
-.tip-icon {
-  flex-shrink: 0;
+  padding: 6px 10px;
+  background: rgba(210, 153, 34, 0.06);
+  border-left: 2px solid rgba(210, 153, 34, 0.4);
+  border-radius: 0 6px 6px 0;
 }
 
 .tip-text {
-  line-height: 1.4;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #d29922;
 }
 
 /* 风险提示 */
-.risk-disclaimer {
+.risk-notice {
   margin-top: auto;
-  padding: 12px;
-  background: rgba(255, 152, 0, 0.1);
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(248, 81, 73, 0.06);
+  border: 1px solid rgba(248, 81, 73, 0.15);
   border-radius: 8px;
-  border: 1px solid rgba(255, 152, 0, 0.3);
 }
 
-.risk-disclaimer p {
-  margin: 0;
+.risk-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(248, 81, 73, 0.2);
+  color: #f85149;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.risk-title {
   font-size: 12px;
   font-weight: 600;
+  color: #f85149;
+  margin: 0;
 }
 
-.disclaimer-text {
-  font-weight: 400 !important;
-  opacity: 0.8;
-  margin-top: 4px !important;
-  font-size: 11px !important;
+.risk-desc {
+  font-size: 11px;
+  color: #8b949e;
+  margin: 3px 0 0 0;
+  line-height: 1.4;
 }
 </style>

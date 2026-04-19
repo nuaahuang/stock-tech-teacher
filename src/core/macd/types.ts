@@ -68,6 +68,14 @@ export enum FeatureType {
   HistogramContraction = 'histogram_contraction',
   /** 柱体放大 - MACD柱开始放大 */
   HistogramExpansion = 'histogram_expansion',
+  /** 0轴上方柱体放大 - 多头市场中上涨动能增强 */
+  HistogramExpansionAboveZero = 'histogram_expansion_above_zero',
+  /** 0轴上方柱体收缩 - 多头市场中上涨动能衰减 */
+  HistogramContractionAboveZero = 'histogram_contraction_above_zero',
+  /** 0轴下方柱体放大 - 空头市场中下跌动能增强 */
+  HistogramExpansionBelowZero = 'histogram_expansion_below_zero',
+  /** 0轴下方柱体收缩 - 空头市场中下跌动能减弱（可能反弹） */
+  HistogramContractionBelowZero = 'histogram_contraction_below_zero',
   /** 二次金叉 - 第二次金叉 */
   DoubleGoldenCross = 'double_golden_cross',
   /** 失败金叉 - 金叉后很快死叉 */
@@ -116,6 +124,8 @@ export interface FeatureExplanation {
   tradingSignificance: string
   /** 注意事项 */
   注意事项?: string
+  /** 检测逻辑 */
+  检测逻辑?: string
 }
 
 /** 高亮样式配置 */
@@ -176,6 +186,26 @@ export const FEATURE_HIGHLIGHT_COLORS: Record<FeatureType, HighlightStyle> = {
     klineBorderColor: '#F59E0B',
     lineColor: '#F59E0B',
     glowColor: 'rgba(245, 158, 11, 0.5)',
+  },
+  [FeatureType.HistogramExpansionAboveZero]: {
+    klineBorderColor: '#4CAF50',
+    lineColor: '#4CAF50',
+    glowColor: 'rgba(76, 175, 80, 0.5)',
+  },
+  [FeatureType.HistogramContractionAboveZero]: {
+    klineBorderColor: '#FF9800',
+    lineColor: '#FF9800',
+    glowColor: 'rgba(255, 152, 0, 0.5)',
+  },
+  [FeatureType.HistogramExpansionBelowZero]: {
+    klineBorderColor: '#F44336',
+    lineColor: '#F44336',
+    glowColor: 'rgba(244, 67, 54, 0.5)',
+  },
+  [FeatureType.HistogramContractionBelowZero]: {
+    klineBorderColor: '#2196F3',
+    lineColor: '#2196F3',
+    glowColor: 'rgba(33, 150, 243, 0.5)',
   },
   [FeatureType.DoubleGoldenCross]: {
     klineBorderColor: '#FFD700',

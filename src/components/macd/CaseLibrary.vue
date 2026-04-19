@@ -25,136 +25,90 @@ const emit = defineEmits<{
   changeDifficulty: [difficulty: Difficulty | null]
 }>()
 
-// 分类选项
 const categoryOptions = [
-  { value: null, label: '全部' },
+  { value: null as any, label: '全部' },
   { value: CaseCategoryEnum.BasicSignal, label: '基础信号' },
   { value: CaseCategoryEnum.DivergenceAnalysis, label: '背离分析' },
   { value: CaseCategoryEnum.PatternAnalysis, label: '形态分析' },
 ]
 
-// 难度选项
 const difficultyOptions = [
-  { value: null, label: '全部' },
+  { value: null as any, label: '全部' },
   { value: DifficultyEnum.Beginner, label: '入门' },
   { value: DifficultyEnum.Elementary, label: '初级' },
   { value: DifficultyEnum.Intermediate, label: '中级' },
   { value: DifficultyEnum.Advanced, label: '高级' },
 ]
 
-// 过滤后的案例列表
 const filteredCases = computed(() => {
   let cases = props.caseList
-
-  if (props.category) {
-    cases = cases.filter(c => c.category === props.category)
-  }
-
-  if (props.difficulty) {
-    cases = cases.filter(c => c.difficulty === props.difficulty)
-  }
-
+  if (props.category) cases = cases.filter(c => c.category === props.category)
+  if (props.difficulty) cases = cases.filter(c => c.difficulty === props.difficulty)
   return cases
 })
 
-// 分类统计数据
-const categoryStats = computed(() => {
-  const stats: Record<string, number> = {
-    [CaseCategoryEnum.BasicSignal]: 0,
-    [CaseCategoryEnum.DivergenceAnalysis]: 0,
-    [CaseCategoryEnum.PatternAnalysis]: 0,
-  }
-
-  props.caseList.forEach(c => {
-    stats[c.category] = (stats[c.category] || 0) + 1
-  })
-
-  return stats
-})
-
-/**
- * 获取难度标签
- */
-function getDifficultyLabel(difficulty: Difficulty): string {
+function getDifficultyLabel(d: Difficulty): string {
   const labels: Record<string, string> = {
     [DifficultyEnum.Beginner]: '入门',
     [DifficultyEnum.Elementary]: '初级',
     [DifficultyEnum.Intermediate]: '中级',
     [DifficultyEnum.Advanced]: '高级',
   }
-  return labels[difficulty] || difficulty
+  return labels[d] || d
 }
 
-/**
- * 获取难度颜色
- */
-function getDifficultyColor(difficulty: Difficulty): string {
+function getDifficultyColor(d: Difficulty): string {
   const colors: Record<string, string> = {
-    [DifficultyEnum.Beginner]: '#4CAF50',
-    [DifficultyEnum.Elementary]: '#2196F3',
-    [DifficultyEnum.Intermediate]: '#FF9800',
-    [DifficultyEnum.Advanced]: '#F44336',
+    [DifficultyEnum.Beginner]: '#3fb950',
+    [DifficultyEnum.Elementary]: '#58a6ff',
+    [DifficultyEnum.Intermediate]: '#d29922',
+    [DifficultyEnum.Advanced]: '#f85149',
   }
-  return colors[difficulty] || '#888888'
+  return colors[d] || '#8b949e'
 }
 
-/**
- * 获取分类标签
- */
-function getCategoryLabel(category: CaseCategory): string {
+function getCategoryLabel(c: CaseCategory): string {
   const labels: Record<string, string> = {
     [CaseCategoryEnum.BasicSignal]: '基础信号',
     [CaseCategoryEnum.DivergenceAnalysis]: '背离分析',
     [CaseCategoryEnum.PatternAnalysis]: '形态分析',
   }
-  return labels[category] || category
+  return labels[c] || c
 }
 
-/**
- * 获取分类图标
- */
-function getCategoryIcon(category: CaseCategory): string {
-  const icons: Record<string, string> = {
-    [CaseCategoryEnum.BasicSignal]: 'i-carbon-crossroads',
-    [CaseCategoryEnum.DivergenceAnalysis]: 'i-carbon-chart-line-data',
-    [CaseCategoryEnum.PatternAnalysis]: 'i-carbon-areas',
-  }
-  return icons[category] || 'i-carbon-document'
-}
-
-/**
- * 获取特征数量描述
- */
-function getFeatureCountText(count: number): string {
-  if (count === 0) return '无特征点'
-  if (count === 1) return '1个特征点'
-  return `${count}个特征点`
-}
-
-/**
- * 处理案例选择
- */
-function handleCaseSelect(caseId: string) {
-  emit('selectCase', caseId)
-}
-
-/**
- * 处理分类筛选
- */
-function handleCategoryChange(category: CaseCategory | null) {
-  emit('changeCategory', category)
-}
-
-/**
- * 处理难度筛选
- */
-function handleDifficultyChange(difficulty: Difficulty | null) {
-  emit('changeDifficulty', difficulty)
-}
+function handleCaseSelect(caseId: string) { emit('selectCase', caseId) }
+function handleCategoryChange(category: CaseCategory | null) { emit('changeCategory', category) }
+function handleDifficultyChange(difficulty: Difficulty | null) { emit('changeDifficulty', difficulty) }
 </script>
 
 <template>
   <div class="case-library">
+    <!-- 筛选栏 -->
+    <div class="filter-bar">
+      <div class="filter-group">
+        <button
+          v-for="opt in categoryOptions"
+          :key="opt.label"
+          class="filter-chip"
+          :class="{ active: category === opt.value }"
+          @click="handleCategoryChange(opt.value)"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+      <div class="filter-group">
+        <button
+          v-for="opt in difficultyOptions"
+          :key="opt.label"
+          class="filter-chip"
+          :class="{ active: difficulty === opt.value }"
+          @click="handleDifficultyChange(opt.value)"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
+    </div>
+
     <!-- 案例列表 -->
     <div class="case-list">
       <div
@@ -164,52 +118,31 @@ function handleDifficultyChange(difficulty: Difficulty | null) {
         :class="{ active: currentCaseId === caseItem.id }"
         role="button"
         tabindex="0"
-        :aria-selected="currentCaseId === caseItem.id"
         @click="handleCaseSelect(caseItem.id)"
         @keydown.enter="handleCaseSelect(caseItem.id)"
-        @keydown.space.prevent="handleCaseSelect(caseItem.id)"
       >
-        <!-- 卡片头部 -->
-        <div class="card-header">
-          <span class="category-badge" :title="getCategoryLabel(caseItem.category)">
-            <span :class="getCategoryIcon(caseItem.category)" />
-          </span>
+        <div class="card-top">
+          <h3 class="card-name">{{ caseItem.name }}</h3>
           <span
-            class="difficulty-badge"
-            :style="{ backgroundColor: getDifficultyColor(caseItem.difficulty) }"
+            class="card-difficulty"
+            :style="{ '--diff-color': getDifficultyColor(caseItem.difficulty) }"
           >
             {{ getDifficultyLabel(caseItem.difficulty) }}
           </span>
         </div>
-
-        <!-- 卡片内容 -->
-        <h3 class="case-name">{{ caseItem.name }}</h3>
-        <p class="case-description">{{ caseItem.shortDescription }}</p>
-
-        <!-- 卡片底部 -->
-        <div class="card-footer">
-          <span class="case-meta">
-            <span class="meta-icon i-carbon-data-structured" />
-            {{ caseItem.klineCount }} 根K线
-          </span>
-          <span class="case-meta">
-            <span class="meta-icon i-carbon-bookmark" />
-            {{ getFeatureCountText(caseItem.featureCount) }}
-          </span>
+        <p class="card-desc">{{ caseItem.shortDescription }}</p>
+        <div class="card-meta">
+          <span class="meta-tag">{{ getCategoryLabel(caseItem.category) }}</span>
+          <span class="meta-stat">{{ caseItem.klineCount }} K线</span>
+          <span class="meta-stat">{{ caseItem.featureCount }} 特征</span>
         </div>
-
-        <!-- 当前选中指示器 -->
-        <div v-if="currentCaseId === caseItem.id" class="active-indicator" />
       </div>
     </div>
 
     <!-- 空状态 -->
     <div v-if="filteredCases.length === 0" class="empty-state">
-      <span class="empty-icon i-carbon-search" />
-      <p class="empty-text">没有找到匹配的案例</p>
-      <button class="empty-btn" @click="() => { emit('changeCategory', null); emit('changeDifficulty', null) }">
-        清除筛选
-      </button>
+      <p>没有找到匹配的案例</p>
+      <button class="clear-btn" @click="() => { handleCategoryChange(null); handleDifficultyChange(null) }">清除筛选</button>
     </div>
   </div>
 </template>
@@ -218,87 +151,125 @@ function handleDifficultyChange(difficulty: Difficulty | null) {
 .case-library {
   display: flex;
   flex-direction: column;
-  padding: 12px 16px;
+  padding: 12px 14px;
+}
+
+/* 筛选栏 */
+.filter-bar {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.filter-group {
+  display: flex;
+  gap: 4px;
+  background: rgba(22, 27, 34, 0.6);
+  padding: 3px;
+  border-radius: 8px;
+}
+
+.filter-chip {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 500;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #8b949e;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.filter-chip:hover {
+  color: #c9d1d9;
+}
+
+.filter-chip.active {
+  background: rgba(88, 166, 255, 0.15);
+  color: #58a6ff;
+  font-weight: 600;
 }
 
 /* 案例列表 */
 .case-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  overflow-y: auto;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.case-list::-webkit-scrollbar {
+  height: 4px;
+}
+.case-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.case-list::-webkit-scrollbar-thumb {
+  background: rgba(48, 54, 61, 0.6);
+  border-radius: 2px;
 }
 
 /* 案例卡片 */
 .case-card {
-  position: relative;
   display: flex;
   flex-direction: column;
-  width: 180px;
-  padding: 14px;
+  min-width: 200px;
+  max-width: 220px;
+  padding: 12px;
   border-radius: 8px;
-  background: white;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: #0d1117;
+  border: 1px solid rgba(48, 54, 61, 0.6);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.15s;
+  flex-shrink: 0;
 }
 
 .case-card:hover {
-  background: #f8f9fa;
-  border-color: rgba(0, 0, 0, 0.2);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  border-color: rgba(88, 166, 255, 0.3);
+  background: rgba(13, 17, 23, 0.9);
 }
 
 .case-card.active {
-  background: #e3f2fd;
-  border-color: #2196F3;
+  border-color: #58a6ff;
+  background: rgba(88, 166, 255, 0.06);
+  box-shadow: 0 0 0 1px rgba(88, 166, 255, 0.2);
 }
 
-.case-card:focus {
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.4);
-}
-
-.card-header {
+.card-top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
 }
 
-.category-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  background: rgba(33, 150, 243, 0.1);
-  color: #2196F3;
-  font-size: 14px;
-}
-
-.difficulty-badge {
-  padding: 2px 8px;
-  border-radius: 3px;
-  font-size: 11px;
-  font-weight: 600;
-  color: white;
-}
-
-.case-name {
-  margin: 0 0 6px 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: #333;
-}
-
-.case-description {
+.card-name {
   margin: 0;
-  flex: 1;
-  font-size: 12px;
-  color: #666;
+  font-size: 13px;
+  font-weight: 600;
+  color: #e6edf3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card-difficulty {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 8px;
+  color: var(--diff-color);
+  background: color-mix(in srgb, var(--diff-color) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--diff-color) 20%, transparent);
+  flex-shrink: 0;
+}
+
+.card-desc {
+  margin: 0 0 8px;
+  font-size: 11px;
+  color: #8b949e;
   line-height: 1.4;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -306,93 +277,49 @@ function handleDifficultyChange(difficulty: Difficulty | null) {
   overflow: hidden;
 }
 
-.card-footer {
+.card-meta {
   display: flex;
-  gap: 12px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
-}
-
-.case-meta {
-  display: flex;
+  gap: 6px;
   align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  color: #999;
+  flex-wrap: wrap;
 }
 
-.meta-icon {
-  font-size: 12px;
+.meta-tag {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(88, 166, 255, 0.08);
+  color: #58a6ff;
 }
 
-/* 当前选中指示器 */
-.active-indicator {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #2196F3;
-  box-shadow: 0 0 8px rgba(33, 150, 243, 0.6);
+.meta-stat {
+  font-size: 10px;
+  color: #6e7681;
 }
 
 /* 空状态 */
 .empty-state {
-  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 40px 20px;
-  text-align: center;
-}
-
-.empty-icon {
-  font-size: 48px;
-  color: rgba(0, 0, 0, 0.3);
-}
-
-.empty-text {
-  margin: 0;
-  font-size: 14px;
-  color: #666;
-}
-
-.empty-btn {
-  padding: 8px 16px;
+  gap: 8px;
+  padding: 20px;
+  color: #8b949e;
   font-size: 13px;
-  border: 1px solid rgba(0, 0, 0, 0.2);
-  border-radius: 4px;
-  background: white;
-  color: #333;
-  cursor: pointer;
-  transition: all 0.2s ease;
 }
 
-.empty-btn:hover {
-  background: #f5f5f5;
-  border-color: rgba(0, 0, 0, 0.3);
-}
-
-/* 滚动条 */
-.case-list::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.case-list::-webkit-scrollbar-track {
+.clear-btn {
+  padding: 6px 14px;
+  border: 1px solid rgba(48, 54, 61, 0.6);
+  border-radius: 6px;
   background: transparent;
+  color: #58a6ff;
+  cursor: pointer;
+  font-size: 12px;
+  transition: all 0.15s;
 }
 
-.case-list::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 3px;
-}
-
-.case-list::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, 0.3);
+.clear-btn:hover {
+  background: rgba(88, 166, 255, 0.08);
 }
 </style>

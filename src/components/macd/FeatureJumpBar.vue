@@ -9,17 +9,11 @@ import { FeatureType } from '@/core/macd/types'
 import type { Feature } from '@/core/macd/types'
 
 const props = withDefaults(defineProps<{
-  /** 特征点列表 */
   features?: Feature[]
-  /** 当前索引 */
   currentIndex?: number
-  /** 高亮的索引 */
   highlightIndex?: number | null
-  /** 点击回调 */
   onJump?: (index: number) => void
-  /** 取消高亮回调 */
   onClearHighlight?: () => void
-  /** 鼠标进入标签回调 */
   onMouseEnter?: (feature: Feature, event: MouseEvent) => void
 }>(), {
   features: () => [],
@@ -30,7 +24,6 @@ const props = withDefaults(defineProps<{
   onMouseEnter: () => {},
 })
 
-// 特征点类型映射
 const featureTypeLabels: Record<FeatureType, string> = {
   [FeatureType.GoldenCross]: '金叉',
   [FeatureType.DeathCross]: '死叉',
@@ -40,72 +33,94 @@ const featureTypeLabels: Record<FeatureType, string> = {
   [FeatureType.ZeroAxisResistance]: '零轴压制',
   [FeatureType.HistogramContraction]: '柱体收缩',
   [FeatureType.HistogramExpansion]: '柱体放大',
+  [FeatureType.HistogramExpansionAboveZero]: '0轴上方放大',
+  [FeatureType.HistogramContractionAboveZero]: '0轴上方收缩',
+  [FeatureType.HistogramExpansionBelowZero]: '0轴下方放大',
+  [FeatureType.HistogramContractionBelowZero]: '0轴下方收缩',
   [FeatureType.DoubleGoldenCross]: '二次金叉',
   [FeatureType.FailedGoldenCross]: '失败金叉',
 }
 
-// 特征点颜色
 const featureTypeColors: Record<FeatureType, string> = {
-  [FeatureType.GoldenCross]: '#FFD700',
-  [FeatureType.DeathCross]: '#EF4444',
-  [FeatureType.TopDivergence]: '#EF4444',
-  [FeatureType.BottomDivergence]: '#10B981',
-  [FeatureType.ZeroAxisSupport]: '#10B981',
-  [FeatureType.ZeroAxisResistance]: '#EF4444',
-  [FeatureType.HistogramContraction]: '#F59E0B',
-  [FeatureType.HistogramExpansion]: '#F59E0B',
-  [FeatureType.DoubleGoldenCross]: '#FFD700',
-  [FeatureType.FailedGoldenCross]: '#EF4444',
+  [FeatureType.GoldenCross]: '#e3b341',
+  [FeatureType.DeathCross]: '#f85149',
+  [FeatureType.TopDivergence]: '#f85149',
+  [FeatureType.BottomDivergence]: '#3fb950',
+  [FeatureType.ZeroAxisSupport]: '#3fb950',
+  [FeatureType.ZeroAxisResistance]: '#f85149',
+  [FeatureType.HistogramContraction]: '#d29922',
+  [FeatureType.HistogramExpansion]: '#d29922',
+  [FeatureType.HistogramExpansionAboveZero]: '#3fb950',
+  [FeatureType.HistogramContractionAboveZero]: '#f0883e',
+  [FeatureType.HistogramExpansionBelowZero]: '#f85149',
+  [FeatureType.HistogramContractionBelowZero]: '#58a6ff',
+  [FeatureType.DoubleGoldenCross]: '#e3b341',
+  [FeatureType.FailedGoldenCross]: '#f85149',
 }
 
-// 处理后的特征点列表
-const jumpableFeatures = computed(() => {
-  return props.features.map(f => ({
-    ...f,
-    label: featureTypeLabels[f.type] || f.type,
-    color: featureTypeColors[f.type] || '#2196F3',
-    isCurrent: f.index === props.currentIndex,
-    isHighlighted: f.index === props.highlightIndex,
-  }))
+interface GroupedFeature {
+  type: FeatureType
+  label: string
+  color: string
+  count: number
+  firstIndex: number
+  allIndices: number[]
+  isHighlighted: boolean
+}
+
+const jumpableFeatures = computed<GroupedFeature[]>(() => {
+  const grouped = new Map<FeatureType, GroupedFeature>()
+  for (const f of props.features) {
+    if (!grouped.has(f.type)) {
+      grouped.set(f.type, {
+        type: f.type,
+        label: featureTypeLabels[f.type] || f.type,
+        color: featureTypeColors[f.type] || '#58a6ff',
+        count: 0,
+        firstIndex: f.index,
+        allIndices: [],
+        isHighlighted: false,
+      })
+    }
+    const group = grouped.get(f.type)!
+    group.count++
+    group.allIndices.push(f.index)
+    if (props.highlightIndex !== null && props.highlightIndex !== undefined && group.allIndices.includes(props.highlightIndex)) {
+      group.isHighlighted = true
+    }
+  }
+  return Array.from(grouped.values())
 })
 
-/**
- * 跳转到特征点或取消高亮
- */
-function jumpToFeature(feature: Feature) {
-  // 如果当前已经是高亮点，点击取消
-  if (props.highlightIndex === feature.index) {
+function jumpToFeature(group: GroupedFeature) {
+  if (group.isHighlighted) {
     props.onClearHighlight()
   } else {
-    // 否则跳转到该位置并高亮
-    props.onJump(feature.index)
+    props.onJump(group.firstIndex)
   }
 }
 
-/**
- * 鼠标进入标签
- */
-function handleMouseEnter(feature: Feature, event: MouseEvent) {
-  props.onMouseEnter?.(feature, event)
+function handleMouseEnter(group: GroupedFeature, event: MouseEvent) {
+  const firstFeature = props.features.find(f => f.type === group.type && f.index === group.firstIndex)
+  if (firstFeature) props.onMouseEnter?.(firstFeature, event)
 }
 </script>
 
 <template>
   <div v-if="jumpableFeatures.length > 0" class="feature-jump-bar">
-    <span class="bar-label">特征点:</span>
+    <span class="bar-label">特征</span>
     <div class="feature-tags">
       <button
-        v-for="feature in jumpableFeatures"
-        :key="feature.id"
-        :data-feature-id="feature.id"
+        v-for="group in jumpableFeatures"
+        :key="group.type"
         class="feature-tag"
-        :class="{ active: feature.isHighlighted }"
-        :style="{ '--tag-color': feature.color }"
-        @click="jumpToFeature(feature)"
-        @mouseenter="handleMouseEnter"
-        :title="`跳转到第 ${feature.index + 1} 帧: ${feature.label}`"
+        :class="{ active: group.isHighlighted }"
+        :style="{ '--tag-color': group.color }"
+        @click="jumpToFeature(group)"
+        @mouseenter="(e) => handleMouseEnter(group, e)"
+        :title="`${group.label} (${group.count}个)`"
       >
-        {{ feature.label }}
+        {{ group.label }}{{ group.count > 1 ? ` ×${group.count}` : '' }}
       </button>
     </div>
   </div>
@@ -115,60 +130,52 @@ function handleMouseEnter(feature: Feature, event: MouseEvent) {
 .feature-jump-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: 8px;
+  gap: 10px;
+  padding: 8px 14px;
+  background: rgba(22, 27, 34, 0.6);
 }
 
 .bar-label {
-  font-size: 12px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.5);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #6e7681;
   flex-shrink: 0;
 }
 
 .feature-tags {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
 .feature-tag {
-  padding: 4px 12px;
-  font-size: 12px;
+  padding: 3px 10px;
+  font-size: 11px;
   font-weight: 500;
-  border: 1px solid var(--tag-color, #2196F3);
-  border-radius: 14px;
-  background: transparent;
-  color: var(--tag-color, #2196F3);
+  border: 1px solid color-mix(in srgb, var(--tag-color) 35%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tag-color) 6%, transparent);
+  color: var(--tag-color);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.15s;
 }
 
 .feature-tag:hover {
-  background: var(--tag-color, #2196F3);
-  color: white;
+  background: color-mix(in srgb, var(--tag-color) 18%, transparent);
 }
 
 .feature-tag.active {
-  background: var(--tag-color, #2196F3);
-  color: white;
+  background: var(--tag-color);
+  color: #0d1117;
+  border-color: var(--tag-color);
+  font-weight: 600;
 }
 
-/* 响应式 - 移动端 */
 @media (max-width: 768px) {
-  .feature-jump-bar {
-    padding: 8px 12px;
-  }
-
-  .feature-tags {
-    gap: 6px;
-  }
-
-  .feature-tag {
-    padding: 4px 10px;
-    font-size: 11px;
-  }
+  .feature-jump-bar { padding: 6px 10px; }
+  .feature-tags { gap: 4px; }
+  .feature-tag { padding: 2px 8px; font-size: 10px; }
 }
 </style>

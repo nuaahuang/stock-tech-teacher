@@ -23,6 +23,7 @@ import {
   createChart,
   IChartApi,
   ISeriesApi,
+  IPriceLine,
 } from 'lightweight-charts'
 
 const props = withDefaults(defineProps<{
@@ -77,6 +78,12 @@ const markerLines: Map<string, any> = new Map()
 // 当前高亮的特征点索引
 const highlightedFeatureIndex = ref<number | null>(null)
 
+// 所有高亮的特征点索引（用于显示多个同类特征）
+const allHighlightedIndices = ref<number[]>([])
+
+// MACD 图上的金叉标记线系列（每个金叉一条独立的线）
+const macdCrossLineSeriesList: ISeriesApi<'Line'>[] = []
+
 // 图表实例
 let klineChart: IChartApi | null = null
 let macdChart: IChartApi | null = null
@@ -84,6 +91,8 @@ let klineSeries: ISeriesApi<'Candlestick'> | null = null
 let difSeries: ISeriesApi<'Line'> | null = null
 let deaSeries: ISeriesApi<'Line'> | null = null
 let histogramSeries: ISeriesApi<'Histogram'> | null = null
+let zeroAxisPriceLine: IPriceLine | null = null
+let priceLineSeries: ISeriesApi<'Line'> | null = null
 let playheadSeries: ISeriesApi<'Line'> | null = null
 let highlightLineSeries: ISeriesApi<'Line'> | null = null
 let highlightMacdLineSeries: ISeriesApi<'Line'> | null = null
@@ -154,11 +163,11 @@ function initCharts() {
     lastValueVisible: false,
   })
 
-  // 特征点高亮垂直线（K线图）
+  // 特征点高亮垂直线
   highlightLineSeries = klineChart.addLineSeries({
     color: '#FFD700',
-    lineWidth: 1,
-    lineStyle: 2, // 虚线
+    lineWidth: 2,
+    lineStyle: 0,
     visible: false,
     priceLineVisible: false,
     lastValueVisible: false,
@@ -206,9 +215,35 @@ function initCharts() {
   histogramSeries = macdChart.addHistogramSeries({
     color: colors.value.histogramUpColor,
     visible: visibility.value.histogram,
+    priceLineVisible: false,
+    lastValueVisible: false,
   })
 
-  // 特征点高亮垂直线（MACD图）
+  // 零轴线（MACD 图中 y=0 的水平线）
+  // 在 histogramSeries 上创建价格线，y=0 即零轴
+  if (visibility.value.zeroAxis) {
+    zeroAxisPriceLine = histogramSeries.createPriceLine({
+      price: 0,
+      color: '#888888',
+      lineWidth: 1,
+      lineStyle: 2, // 虚线
+      axisLabelVisible: false,
+      title: '',
+    })
+  }
+
+  // 价格线（K线图上收盘价的连接线）
+  priceLineSeries = klineChart.addLineSeries({
+    color: '#2196F3',
+    lineWidth: 1,
+    lineStyle: 0,
+    visible: visibility.value.priceLabel,
+    priceLineVisible: false,
+    lastValueVisible: false,
+    crosshairMarkerVisible: false,
+  })
+
+  // MACD 图上的金叉标记系列（使用 LineSeries 配合 markers）
   highlightMacdLineSeries = macdChart.addLineSeries({
     color: '#FFD700',
     lineWidth: 1,
@@ -303,6 +338,15 @@ function updateKlineData(data: CandlestickData[]) {
   }))
 
   klineSeries.setData(formatted)
+
+  // 更新价格线（收盘价连接线）
+  if (priceLineSeries) {
+    const priceData = data.map(d => ({
+      time: d.time as any,
+      value: d.close,
+    }))
+    priceLineSeries.setData(priceData)
+  }
 }
 
 /**
@@ -371,6 +415,14 @@ function getFeatureColor(type: FeatureType): string {
       return '#9C27B0'
     case FeatureType.HistogramExpansion:
       return '#00BCD4'
+    case FeatureType.HistogramExpansionAboveZero:
+      return '#4CAF50'
+    case FeatureType.HistogramContractionAboveZero:
+      return '#FF9800'
+    case FeatureType.HistogramExpansionBelowZero:
+      return '#F44336'
+    case FeatureType.HistogramContractionBelowZero:
+      return '#2196F3'
     default:
       return '#888888'
   }
@@ -413,10 +465,11 @@ function clearAllMarkers() {
 /**
  * 高亮当前播放位置的附近特征点
  */
-function highlightFeatureAtIndex(index: number, features: Feature[]) {
+function highlightFeatureAtIndex(currentKlineIndex: number, features: Feature[]) {
   // 找到距离当前索引最近的特征点
+  // 特征点的 index 现在直接是 K 线索引
   const nearbyFeature = features.find(f => {
-    const distance = Math.abs(f.index - index)
+    const distance = Math.abs(f.index - currentKlineIndex)
     return distance <= 2 // 允许 ±2 的误差
   })
 
@@ -426,7 +479,7 @@ function highlightFeatureAtIndex(index: number, features: Feature[]) {
     // 获取特征类型对应的高亮颜色
     const color = featureTypeHighlightColors[nearbyFeature.type] || '#FFD700'
 
-    // 实际显示高亮垂直线
+    // 实际显示高亮标记
     highlightFeature(nearbyFeature.index, color)
 
     // 触发动画效果
@@ -480,6 +533,22 @@ function updateVisibility(v: SubIndicatorVisibility) {
   if (difSeries) difSeries.applyOptions({ visible: v.dif })
   if (deaSeries) deaSeries.applyOptions({ visible: v.dea })
   if (histogramSeries) histogramSeries.applyOptions({ visible: v.histogram })
+  if (priceLineSeries) priceLineSeries.applyOptions({ visible: v.priceLabel })
+
+  // 零轴线：通过 priceLine 控制显示/隐藏
+  if (v.zeroAxis && !zeroAxisPriceLine && histogramSeries) {
+    zeroAxisPriceLine = histogramSeries.createPriceLine({
+      price: 0,
+      color: '#888888',
+      lineWidth: 1,
+      lineStyle: 2,
+      axisLabelVisible: false,
+      title: '',
+    })
+  } else if (!v.zeroAxis && zeroAxisPriceLine && histogramSeries) {
+    histogramSeries.removePriceLine(zeroAxisPriceLine)
+    zeroAxisPriceLine = null
+  }
 }
 
 /**
@@ -528,67 +597,166 @@ function scrollToPosition(index: number) {
 
 /**
  * 滚动到特征点位置并高亮
+ * @param klineIndex - 特征点在 K 线数据中的索引
  */
-function scrollToFeature(index: number) {
+function scrollToFeature(klineIndex: number) {
   if (!klineChart || !props.klineData || props.klineData.length === 0) return
 
-  // 滚动图表使特征点居中
-  klineChart.timeScale().scrollToPosition(index, true)
+  if (klineIndex < 0 || klineIndex >= props.klineData.length) return
+  
+  const kline = props.klineData[klineIndex]
+  if (!kline) return
+
+  // 获取当前可见逻辑范围
+  const logicalRange = klineChart.timeScale().getVisibleLogicalRange()
+  
+  // 计算目标位置：保持当前可见范围的大小，将目标索引居中显示
+  if (logicalRange) {
+    const visibleBars = logicalRange.to - logicalRange.from
+    const targetFrom = klineIndex - Math.floor(visibleBars / 2)
+    
+    klineChart.timeScale().setVisibleLogicalRange({
+      from: Math.max(0, targetFrom),
+      to: Math.max(0, targetFrom) + visibleBars,
+    })
+  } else {
+    // 如果没有可见范围，滚动到目标位置
+    klineChart.timeScale().scrollToPosition(klineIndex, true)
+  }
 
   // 获取特征类型以确定高亮颜色
-  const feature = props.features?.find(f => f.index === index)
-  const defaultStyle = feature ? { lineColor: featureTypeHighlightColors[feature.type] || '#FFD700' } : { lineColor: '#FFD700' }
+  const feature = props.features?.find(f => f.index === klineIndex)
+  const color = feature ? (featureTypeHighlightColors[feature.type] || '#FFD700') : '#FFD700'
+
+  // 判断是否为金叉类型（包括 GoldenCross、DoubleGoldenCross 和 FailedGoldenCross）
+  const featureType = feature?.type
+  const isGoldenCrossType = featureType === FeatureType.GoldenCross || featureType === FeatureType.DoubleGoldenCross || featureType === FeatureType.FailedGoldenCross
 
   // 高亮显示
-  highlightFeature(index, defaultStyle.lineColor)
+  highlightFeature(klineIndex, color, isGoldenCrossType)
 }
 
 /**
- * 高亮指定位置的特征点
+ * 高亮指定位置的特征点 - 使用 Markers 标记
  */
-function highlightFeature(index: number, color: string = '#FFD700') {
-  if (!klineChart || !macdChart || !props.klineData || props.klineData.length === 0) return
+function highlightFeature(klineIndex: number, color: string = '#FFD700', highlightAllSameType: boolean = false) {
+  if (!klineSeries || !props.klineData || props.klineData.length === 0) return
 
-  // 获取对应K线的时间
-  const kline = props.klineData[index]
+  // 获取对应K线的数据
+  const kline = props.klineData[klineIndex]
   if (!kline) return
 
-  const time = kline.time as any
+  // 检查当前特征类型
+  const currentFeature = props.features?.find(f => f.index === klineIndex)
+  const featureType = currentFeature?.type
 
-  // 更新K线图高亮线
-  if (highlightLineSeries) {
-    highlightLineSeries.setData([
-      { time, value: kline.low - 10 }, // 从K线下方开始
-      { time, value: kline.high + 10 }, // 到K线上方结束
-    ])
-    highlightLineSeries.applyOptions({
-      color,
-      visible: true,
-    })
+  // 需要高亮的索引列表
+  let indicesToHighlight: number[] = [klineIndex]
+
+  // 如果需要高亮所有同类特征点（如所有金叉）
+  if (highlightAllSameType && featureType && props.features) {
+    // 高亮所有同类特征点
+    const sameTypeFeatures = props.features.filter(f => f.type === featureType)
+    indicesToHighlight = sameTypeFeatures.map(f => f.index)
+
+    // 如果是二次金叉(DoubleGoldenCross)，同时也显示第一次金叉(GoldenCross)
+    if (featureType === FeatureType.DoubleGoldenCross) {
+      const firstGoldenCrossFeatures = props.features.filter(f => f.type === FeatureType.GoldenCross)
+      // 合并索引，去重
+      const allIndices = [...indicesToHighlight, ...firstGoldenCrossFeatures.map(f => f.index)]
+      indicesToHighlight = [...new Set(allIndices)]
+    }
+
+    // 如果是失败金叉(FailedGoldenCross)，同时显示关联的金叉(GoldenCross)
+    if (featureType === FeatureType.FailedGoldenCross) {
+      const goldenCrossFeatures = props.features.filter(f => f.type === FeatureType.GoldenCross)
+      const allIndices = [...indicesToHighlight, ...goldenCrossFeatures.map(f => f.index)]
+      indicesToHighlight = [...new Set(allIndices)]
+    }
+
+    // 确保索引按时间升序排列（lightweight-charts 要求 markers 时间必须升序）
+    indicesToHighlight.sort((a, b) => a - b)
   }
 
-  // 同步更新MACD图高亮线
-  if (highlightMacdLineSeries && props.histogramData && props.histogramData.length > index) {
-    const macdValue = props.histogramData[index].value
-    const absValue = Math.max(Math.abs(macdValue) + 0.5, 1)
-    highlightMacdLineSeries.setData([
-      { time, value: -absValue },
-      { time, value: absValue },
-    ])
-    highlightMacdLineSeries.applyOptions({
-      color,
-      visible: true,
-    })
+  // 保存所有高亮的索引
+  allHighlightedIndices.value = indicesToHighlight
+
+  // 获取每个索引对应的特征类型
+  const indexToFeature = new Map(props.features?.map(f => [f.index, f]) || [])
+
+  // 创建 K 线图上所有高亮点的 markers（使用星星）
+  const markers: any[] = indicesToHighlight.map((idx) => {
+    const k = props.klineData![idx]
+    if (!k) return null
+    return {
+      time: k.time as any,
+      position: 'aboveBar',
+      color: color,
+      shape: 'arrowUp',
+      text: '★',
+      size: 2,
+    }
+  }).filter(Boolean)
+
+  klineSeries.setMarkers(markers)
+
+  // 不使用 histogramSeries.update() 来高亮 MACD 柱
+  // update() 只能更新最新数据点，不能更新历史数据
+  // 改用垂直线来标记 MACD 图上的金叉位置
+
+  // 在 MACD 图的 DIF/DEA 交点处添加星星标记
+  // 使用 histogramSeries 的 markers 功能（不会受时间轴间距影响）
+  if (histogramSeries && props.difData && props.deaData) {
+    const macdMarkers: any[] = indicesToHighlight.map((idx) => {
+      if (idx >= props.difData!.length || idx >= props.deaData!.length) return null
+      const difData = props.difData![idx]
+      return {
+        time: difData.time as any,
+        position: 'aboveBar',
+        color: color,
+        shape: 'arrowUp',
+        text: '★',
+        size: 2,
+      }
+    }).filter(Boolean)
+    histogramSeries.setMarkers(macdMarkers)
   }
 
   // 更新当前高亮索引
-  highlightedFeatureIndex.value = index
+  highlightedFeatureIndex.value = klineIndex
 }
 
 /**
  * 清除高亮
  */
 function clearHighlight() {
+  // 清除 K 线标记
+  if (klineSeries) {
+    klineSeries.setMarkers([])
+  }
+
+  // 清除 MACD 图上的金叉标记
+  if (histogramSeries) {
+    histogramSeries.setMarkers([])
+  }
+
+  // 清除 MACD 图上的动态标记线
+  if (macdChart) {
+    macdCrossLineSeriesList.forEach(series => {
+      try { macdChart!.removeSeries(series) } catch {}
+    })
+    macdCrossLineSeriesList.length = 0
+  }
+
+  // 清除 DIF/DEA 线上的标记
+  if (difSeries) {
+    difSeries.setMarkers([])
+  }
+  if (deaSeries) {
+    deaSeries.setMarkers([])
+  }
+
+  // 清除高亮线
   if (highlightLineSeries) {
     highlightLineSeries.setData([])
     highlightLineSeries.applyOptions({ visible: false })
@@ -600,6 +768,7 @@ function clearHighlight() {
   }
 
   highlightedFeatureIndex.value = null
+  allHighlightedIndices.value = []
 }
 
 /**
@@ -608,12 +777,16 @@ function clearHighlight() {
 const featureTypeHighlightColors: Record<string, string> = {
   [FeatureType.GoldenCross]: '#FFD700',
   [FeatureType.DeathCross]: '#EF4444',
-  [FeatureType.TopDivergence]: '#EF4444',
+  [FeatureType.TopDivergence]: '#FFD700',
   [FeatureType.BottomDivergence]: '#10B981',
   [FeatureType.ZeroAxisSupport]: '#10B981',
   [FeatureType.ZeroAxisResistance]: '#EF4444',
   [FeatureType.HistogramContraction]: '#F59E0B',
   [FeatureType.HistogramExpansion]: '#F59E0B',
+  [FeatureType.HistogramExpansionAboveZero]: '#4CAF50',
+  [FeatureType.HistogramContractionAboveZero]: '#FF9800',
+  [FeatureType.HistogramExpansionBelowZero]: '#F44336',
+  [FeatureType.HistogramContractionBelowZero]: '#2196F3',
   [FeatureType.DoubleGoldenCross]: '#FFD700',
   [FeatureType.FailedGoldenCross]: '#EF4444',
 }
@@ -629,6 +802,8 @@ function destroyCharts() {
     klineChart = null
     klineSeries = null
     playheadSeries = null
+    highlightLineSeries = null
+    priceLineSeries = null
   }
 
   if (macdChart) {
@@ -637,6 +812,8 @@ function destroyCharts() {
     difSeries = null
     deaSeries = null
     histogramSeries = null
+    zeroAxisPriceLine = null
+    highlightMacdLineSeries = null
   }
 }
 
@@ -742,8 +919,6 @@ defineExpose({
     <div v-if="showWatermark" class="watermark">
       {{ WATERMARK_TEXT }}
     </div>
-
-    
   </div>
 </template>
 
@@ -775,7 +950,6 @@ defineExpose({
   user-select: none;
   z-index: 10;
 }
-
 
 
 .feature-badge {
@@ -826,6 +1000,26 @@ defineExpose({
 .feature-badge.histogram_expansion {
   background: rgba(0, 188, 212, 0.3);
   border: 1px solid #00BCD4;
+}
+
+.feature-badge.histogram_expansion_above_zero {
+  background: rgba(76, 175, 80, 0.3);
+  border: 1px solid #4CAF50;
+}
+
+.feature-badge.histogram_contraction_above_zero {
+  background: rgba(255, 152, 0, 0.3);
+  border: 1px solid #FF9800;
+}
+
+.feature-badge.histogram_expansion_below_zero {
+  background: rgba(244, 67, 54, 0.3);
+  border: 1px solid #F44336;
+}
+
+.feature-badge.histogram_contraction_below_zero {
+  background: rgba(33, 150, 243, 0.3);
+  border: 1px solid #2196F3;
 }
 
 /* 当前高亮的特征点 */

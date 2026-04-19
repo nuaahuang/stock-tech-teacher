@@ -4,20 +4,17 @@
  * 整合信息面板、图表容器和案例库
  */
 
-import { ref, computed, onMounted } from 'vue'
-import { useMacdStore } from '@/stores/macd.store'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useCaseStore } from '@/stores/case.store'
 import MacdInfoPanel from './MacdInfoPanel.vue'
 import MacdChartContainer from './MacdChartContainer.vue'
 import CaseLibrary from './CaseLibrary.vue'
 import type { CaseCategory, Difficulty, Feature } from '@/core/macd/types'
 
-const macdStore = useMacdStore()
 const caseStore = useCaseStore()
 
 // 状态
 const isMobile = ref(window.innerWidth < 768)
-const isTablet = ref(window.innerWidth >= 768 && window.innerWidth < 1200)
 const chartContainerRef = ref<InstanceType<typeof MacdChartContainer> | null>(null)
 const highlightIndex = ref<number | null>(null)
 
@@ -30,11 +27,11 @@ const features = computed<Feature[]>(() => caseStore.currentFeatures)
 // 监听窗口大小变化
 function handleResize() {
   isMobile.value = window.innerWidth < 768
-  isTablet.value = window.innerWidth >= 768 && window.innerWidth < 1200
 }
 
 // 选择案例
 async function handleSelectCase(caseId: string) {
+  handleClearHighlight()
   await caseStore.loadCase(caseId)
 }
 
@@ -63,11 +60,13 @@ function handleClearHighlight() {
 // 初始化
 onMounted(async () => {
   window.addEventListener('resize', handleResize)
-
-  // 加载第一个案例
   if (!caseStore.hasCurrentCase) {
     await caseStore.loadFirstCase()
   }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
 })
 </script>
 
@@ -76,13 +75,14 @@ onMounted(async () => {
     <!-- 加载状态 -->
     <div v-if="isLoading" class="loading-overlay">
       <div class="loading-spinner" />
-      <p>加载中...</p>
+      <p class="loading-text">加载教学案例...</p>
     </div>
 
     <!-- 错误提示 -->
     <div v-if="error" class="error-message">
+      <div class="error-icon">!</div>
       <p>{{ error }}</p>
-      <button @click="caseStore.loadFirstCase()">重试</button>
+      <button class="error-retry-btn" @click="caseStore.loadFirstCase()">重试</button>
     </div>
 
     <!-- 主内容 -->
@@ -99,6 +99,7 @@ onMounted(async () => {
           <!-- 图表容器 -->
           <div class="chart-container">
             <MacdChartContainer
+              ref="chartContainerRef"
               :features="features"
               :highlight-index="highlightIndex"
               @jump-to-feature="handleJumpToFeature"
@@ -123,17 +124,15 @@ onMounted(async () => {
 
       <!-- 移动端布局 -->
       <div v-else class="mobile-layout">
-        <!-- 图表区域 -->
         <div class="mobile-chart">
           <MacdChartContainer
+            ref="chartContainerRef"
             :features="features"
             :highlight-index="highlightIndex"
             @jump-to-feature="handleJumpToFeature"
             @clear-highlight="handleClearHighlight"
           />
         </div>
-
-        <!-- 案例库区域 -->
         <div class="mobile-case-library">
           <CaseLibrary
             :case-list="caseStore.filteredCaseList"
@@ -156,6 +155,7 @@ onMounted(async () => {
   height: 100%;
   display: flex;
   flex-direction: column;
+  background: #0d1117;
 }
 
 /* 桌面端布局 */
@@ -163,14 +163,27 @@ onMounted(async () => {
   display: flex;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 
 .left-panel {
-  width: 30%;
+  width: 300px;
   min-width: 280px;
-  max-width: 400px;
+  max-width: 340px;
   overflow-y: auto;
-  border-right: 1px solid rgba(0, 0, 0, 0.1);
+  border-right: 1px solid rgba(48, 54, 61, 0.8);
+  background: #0d1117;
+}
+
+.left-panel::-webkit-scrollbar {
+  width: 4px;
+}
+.left-panel::-webkit-scrollbar-track {
+  background: transparent;
+}
+.left-panel::-webkit-scrollbar-thumb {
+  background: rgba(88, 166, 255, 0.2);
+  border-radius: 4px;
 }
 
 .right-panel {
@@ -178,19 +191,19 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  max-height: 500px;
+  background: #0d1117;
 }
 
 .chart-container {
-  flex-shrink: 0;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
 }
 
 .case-library-section {
-  flex: 1;
-  min-height: 0;
-  background: #f5f5f5;
-  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  flex-shrink: 0;
+  border-top: 1px solid rgba(48, 54, 61, 0.8);
+  background: #161b22;
 }
 
 /* 移动端布局 */
@@ -208,8 +221,8 @@ onMounted(async () => {
 
 .mobile-case-library {
   flex-shrink: 0;
-  background: #f5f5f5;
-  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  background: #161b22;
+  border-top: 1px solid rgba(48, 54, 61, 0.8);
 }
 
 /* 加载状态 */
@@ -220,21 +233,26 @@ onMounted(async () => {
   justify-content: center;
   height: 100%;
   gap: 16px;
+  background: #0d1117;
 }
 
 .loading-spinner {
-  width: 40px;
-  height: 40px;
-  border: 3px solid rgba(0, 0, 0, 0.1);
-  border-top-color: #2196F3;
+  width: 36px;
+  height: 36px;
+  border: 2px solid rgba(48, 54, 61, 0.8);
+  border-top-color: #58a6ff;
   border-radius: 50%;
-  animation: spin 1s linear infinite;
+  animation: spin 0.8s linear infinite;
+}
+
+.loading-text {
+  font-size: 13px;
+  color: #8b949e;
+  letter-spacing: 0.02em;
 }
 
 @keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+  to { transform: rotate(360deg); }
 }
 
 /* 错误提示 */
@@ -244,21 +262,35 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  gap: 16px;
-  padding: 20px;
-  text-align: center;
+  gap: 12px;
+  background: #0d1117;
+  color: #f85149;
 }
 
-.error-message p {
-  color: #F44336;
+.error-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(248, 81, 73, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 700;
 }
 
-.error-message button {
-  padding: 8px 16px;
-  border: none;
-  border-radius: 4px;
-  background: #2196F3;
-  color: white;
+.error-retry-btn {
+  padding: 8px 20px;
+  border: 1px solid rgba(248, 81, 73, 0.4);
+  border-radius: 6px;
+  background: rgba(248, 81, 73, 0.1);
+  color: #f85149;
   cursor: pointer;
+  font-size: 13px;
+  transition: all 0.2s;
+}
+
+.error-retry-btn:hover {
+  background: rgba(248, 81, 73, 0.2);
 }
 </style>

@@ -4,7 +4,7 @@
  * 在关键点自动弹出特征说明
  */
 
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useAnimationStore } from '@/stores/animation.store'
 import type { Feature, MACDChartTheme } from '@/core/macd/types'
 import FeatureJumpBar from './FeatureJumpBar.vue'
@@ -19,27 +19,16 @@ const props = withDefaults(defineProps<{
 
 const animationStore = useAnimationStore()
 
-// 跳转到指定位置
 function jumpToPosition(index: number) {
   animationStore.seekTo(index)
 }
 
-// 当前特征点
 const currentFeature = computed(() => {
   return props.features.find(f => f.index === props.currentIndex)
 })
 
-// 是否显示卡片
-const isVisible = computed(() => {
-  return currentFeature.value !== undefined
-})
+const isVisible = computed(() => currentFeature.value !== undefined)
 
-// 主题样式
-const isDark = computed(() => props.theme === 'dark')
-
-/**
- * 获取特征点类型标签
- */
 function getFeatureTypeLabel(type: string): string {
   const labels: Record<string, string> = {
     golden_cross: '金叉信号',
@@ -50,46 +39,47 @@ function getFeatureTypeLabel(type: string): string {
     zero_axis_resistance: '零轴压制',
     histogram_contraction: '柱体收缩',
     histogram_expansion: '柱体放大',
+    histogram_expansion_above_zero: '0轴上方柱体放大',
+    histogram_contraction_above_zero: '0轴上方柱体收缩',
+    histogram_expansion_below_zero: '0轴下方柱体放大',
+    histogram_contraction_below_zero: '0轴下方柱体收缩',
     double_golden_cross: '二次金叉',
     failed_golden_cross: '失败金叉',
   }
   return labels[type] || type
 }
 
-/**
- * 获取特征点类型颜色
- */
 function getFeatureTypeColor(type: string): string {
   const colors: Record<string, string> = {
-    golden_cross: '#FFD700',
-    double_golden_cross: '#FFD700',
-    death_cross: '#FF4444',
-    failed_golden_cross: '#FF4444',
-    top_divergence: '#FF6B6B',
-    bottom_divergence: '#4ECDC4',
-    zero_axis_support: '#4CAF50',
-    zero_axis_resistance: '#F44336',
-    histogram_contraction: '#9C27B0',
-    histogram_expansion: '#00BCD4',
+    golden_cross: '#e3b341',
+    double_golden_cross: '#e3b341',
+    death_cross: '#f85149',
+    failed_golden_cross: '#f85149',
+    top_divergence: '#f85149',
+    bottom_divergence: '#3fb950',
+    zero_axis_support: '#3fb950',
+    zero_axis_resistance: '#f85149',
+    histogram_contraction: '#d29922',
+    histogram_expansion: '#d29922',
+    histogram_expansion_above_zero: '#3fb950',
+    histogram_contraction_above_zero: '#f0883e',
+    histogram_expansion_below_zero: '#f85149',
+    histogram_contraction_below_zero: '#58a6ff',
   }
-  return colors[type] || '#888888'
+  return colors[type] || '#8b949e'
 }
 </script>
 
 <template>
   <div class="feature-cards-wrapper">
-    <!-- 特征说明卡片 -->
     <Transition name="card-fade">
       <div
         v-if="isVisible && currentFeature"
-        class="feature-cards"
-        :class="{ dark: isDark, light: !isDark }"
+        class="feature-card"
+        :style="{ '--card-color': getFeatureTypeColor(currentFeature.type) }"
       >
         <div class="card-header">
-          <span
-            class="feature-badge"
-            :style="{ backgroundColor: getFeatureTypeColor(currentFeature.type) }"
-          >
+          <span class="feature-badge">
             {{ getFeatureTypeLabel(currentFeature.type) }}
           </span>
           <span class="feature-priority" :class="currentFeature.priority">
@@ -97,35 +87,35 @@ function getFeatureTypeColor(type: string): string {
           </span>
         </div>
 
-        <div class="card-content">
+        <div class="card-body">
           <h4 class="feature-title">{{ currentFeature.description }}</h4>
 
-          <div class="explanation">
-            <div class="explanation-item">
-              <span class="explanation-label">现象</span>
-              <span class="explanation-text">{{ currentFeature.explanation.phenomenon }}</span>
+          <div class="explanations">
+            <div class="expl-row">
+              <span class="expl-key">现象</span>
+              <span class="expl-val">{{ currentFeature.explanation.phenomenon }}</span>
             </div>
-
-            <div class="explanation-item">
-              <span class="explanation-label">原因</span>
-              <span class="explanation-text">{{ currentFeature.explanation.reason }}</span>
+            <div class="expl-row">
+              <span class="expl-key">原因</span>
+              <span class="expl-val">{{ currentFeature.explanation.reason }}</span>
             </div>
-
-            <div class="explanation-item">
-              <span class="explanation-label">意义</span>
-              <span class="explanation-text">{{ currentFeature.explanation.tradingSignificance }}</span>
+            <div class="expl-row">
+              <span class="expl-key">意义</span>
+              <span class="expl-val">{{ currentFeature.explanation.tradingSignificance }}</span>
             </div>
-
-            <div v-if="currentFeature.explanation.注意事项" class="explanation-item warning">
-              <span class="explanation-label">注意</span>
-              <span class="explanation-text">{{ currentFeature.explanation.注意事项 }}</span>
+            <div v-if="currentFeature.explanation.注意事项" class="expl-row warn">
+              <span class="expl-key">注意</span>
+              <span class="expl-val">{{ currentFeature.explanation.注意事项 }}</span>
+            </div>
+            <div v-if="currentFeature.explanation.检测逻辑" class="expl-row detect">
+              <span class="expl-key">检测</span>
+              <span class="expl-val">{{ currentFeature.explanation.检测逻辑 }}</span>
             </div>
           </div>
         </div>
       </div>
     </Transition>
 
-    <!-- 特征点跳转栏 -->
     <FeatureJumpBar
       :features="features"
       :current-index="currentIndex"
@@ -138,24 +128,13 @@ function getFeatureTypeColor(type: string): string {
 .feature-cards-wrapper {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
 }
 
-.feature-cards {
-  padding: 10px;
-  border-radius: 8px;
-  background: rgba(33, 150, 243, 0.1);
-  border: 1px solid rgba(33, 150, 243, 0.3);
-}
-
-.feature-cards.dark {
-  background: rgba(33, 150, 243, 0.15);
-  border-color: rgba(33, 150, 243, 0.4);
-}
-
-.feature-cards.light {
-  background: rgba(33, 150, 243, 0.05);
-  border-color: rgba(33, 150, 243, 0.2);
+.feature-card {
+  padding: 10px 14px;
+  background: color-mix(in srgb, var(--card-color) 5%, #161b22);
+  border-left: 3px solid var(--card-color);
 }
 
 .card-header {
@@ -166,89 +145,69 @@ function getFeatureTypeColor(type: string): string {
 }
 
 .feature-badge {
-  padding: 4px 12px;
+  padding: 2px 10px;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
-  color: white;
+  color: var(--card-color);
+  background: color-mix(in srgb, var(--card-color) 12%, transparent);
 }
 
 .feature-priority {
-  font-size: 11px;
-  padding: 2px 6px;
+  font-size: 10px;
+  padding: 1px 6px;
   border-radius: 3px;
+  font-weight: 500;
 }
 
-.feature-priority.high {
-  background: rgba(244, 67, 54, 0.2);
-  color: #F44336;
-}
-
-.feature-priority.medium {
-  background: rgba(255, 152, 0, 0.2);
-  color: #FF9800;
-}
-
-.feature-priority.low {
-  background: rgba(158, 158, 158, 0.2);
-  color: #9E9E9E;
-}
-
-.card-content {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
+.feature-priority.high { background: rgba(248, 81, 73, 0.12); color: #f85149; }
+.feature-priority.medium { background: rgba(210, 153, 34, 0.12); color: #d29922; }
+.feature-priority.low { background: rgba(139, 148, 158, 0.12); color: #8b949e; }
 
 .feature-title {
-  margin: 0;
-  font-size: 16px;
+  margin: 0 0 8px;
+  font-size: 14px;
   font-weight: 600;
-  color: inherit;
+  color: #e6edf3;
 }
 
-.explanation {
+.explanations {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
 }
 
-.explanation-item {
+.expl-row {
   display: flex;
   gap: 8px;
-  font-size: 13px;
+  font-size: 12px;
 }
 
-.explanation-label {
+.expl-key {
   font-weight: 600;
-  min-width: 40px;
-  color: #2196F3;
+  min-width: 32px;
+  color: var(--card-color);
   flex-shrink: 0;
+  font-size: 11px;
 }
 
-.explanation-text {
-  opacity: 0.9;
-  line-height: 1.4;
+.expl-val {
+  color: #c9d1d9;
+  line-height: 1.45;
 }
 
-.explanation-item.warning .explanation-label {
-  color: #FF9800;
-}
+.expl-row.warn .expl-key { color: #d29922; }
+.expl-row.warn .expl-val { color: #d29922; font-style: italic; }
 
-.explanation-item.warning .explanation-text {
-  color: #FF9800;
-  font-style: italic;
+.expl-row.detect {
+  padding: 4px 8px;
+  background: rgba(88, 166, 255, 0.06);
+  border-radius: 4px;
 }
+.expl-row.detect .expl-key { color: #58a6ff; font-size: 10px; }
+.expl-row.detect .expl-val { font-size: 11px; opacity: 0.85; }
 
 /* 过渡动画 */
-.card-fade-enter-active,
-.card-fade-leave-active {
-  transition: all 0.3s ease;
-}
-
-.card-fade-enter-from,
-.card-fade-leave-to {
-  opacity: 0;
-  transform: translateY(-10px);
-}
+.card-fade-enter-active, .card-fade-leave-active { transition: all 0.25s ease; }
+.card-fade-enter-from, .card-fade-leave-to { opacity: 0; transform: translateY(-6px); }
 </style>
