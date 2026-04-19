@@ -1,0 +1,727 @@
+<script setup lang="ts">
+/**
+ * MACD 教学图表组件
+ * 整合 K线图表和 MACD 指标图表，支持动画播放和特征点标注
+ */
+
+import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
+import type { CandlestickData, LineData, HistogramData } from '@/core/charts/types'
+import type {
+  MACDChartTheme,
+  SubIndicatorVisibility,
+  MACDChartColors,
+  Feature,
+  FeatureType
+} from '@/core/macd/types'
+import {
+  DARK_THEME_COLORS,
+  LIGHT_THEME_COLORS,
+  DEFAULT_SUB_INDICATOR_VISIBILITY,
+  WATERMARK_TEXT
+} from '@/core/macd/types'
+import {
+  createChart,
+  IChartApi,
+  ISeriesApi,
+} from 'lightweight-charts'
+
+const props = withDefaults(defineProps<{
+  /** K线数据 */
+  klineData?: CandlestickData[]
+  /** DIF 线数据 */
+  difData?: LineData[]
+  /** DEA 线数据 */
+  deaData?: LineData[]
+  /** MACD 柱状图数据 */
+  histogramData?: HistogramData[]
+  /** 主题 */
+  theme?: MACDChartTheme
+  /** 可见性子指标 */
+  visibility?: SubIndicatorVisibility
+  /** 是否显示水印 */
+  showWatermark?: boolean
+  /** 特征点列表 */
+  features?: Feature[]
+  /** 当前播放索引 */
+  currentIndex?: number
+  /** K线区域高度 */
+  klineHeight?: number
+  /** MACD 区域高度 */
+  macdHeight?: number
+}>(), {
+  theme: 'dark',
+  showWatermark: true,
+  klineHeight: 300,
+  macdHeight: 150,
+  currentIndex: 0,
+})
+
+const emit = defineEmits<{
+  /** 图表准备好 */
+  ready: []
+  /** 时间轴变化 */
+  timeRangeChange: [range: { from: string; to: string }]
+}>()
+
+// Refs
+const chartContainer = ref<HTMLElement | null>(null)
+const klineContainer = ref<HTMLElement | null>(null)
+const macdContainer = ref<HTMLElement | null>(null)
+
+// 标注线条实例
+const markerLines: Map<string, any> = new Map()
+
+// 当前高亮的特征点索引
+const highlightedFeatureIndex = ref<number | null>(null)
+
+// 图表实例
+let klineChart: IChartApi | null = null
+let macdChart: IChartApi | null = null
+let klineSeries: ISeriesApi<'Candlestick'> | null = null
+let difSeries: ISeriesApi<'Line'> | null = null
+let deaSeries: ISeriesApi<'Line'> | null = null
+let histogramSeries: ISeriesApi<'Histogram'> | null = null
+let resizeObserver: ResizeObserver | null = null
+
+// 计算颜色
+const colors = computed<MACDChartColors>(() => {
+  return props.theme === 'dark' ? DARK_THEME_COLORS : LIGHT_THEME_COLORS
+})
+
+// 可见性配置
+const visibility = computed<SubIndicatorVisibility>(() => {
+  return { ...DEFAULT_SUB_INDICATOR_VISIBILITY, ...props.visibility }
+})
+
+/**
+ * 初始化图表
+ */
+function initCharts() {
+  if (!klineContainer.value || !macdContainer.value) return
+
+  performance.mark('macd-chart-init-start')
+
+  // 创建 K 线图表
+  klineChart = createChart(klineContainer.value, {
+    width: klineContainer.value.clientWidth,
+    height: props.klineHeight,
+    layout: {
+      background: { color: colors.value.backgroundColor },
+      textColor: colors.value.textColor,
+    },
+    grid: {
+      vertLines: { color: 'rgba(255, 255, 255, 0.05)' },
+      horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
+    },
+    crosshair: {
+      mode: 1,
+    },
+    rightPriceScale: {
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+    },
+    timeScale: {
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      timeVisible: true,
+      secondsVisible: false,
+    },
+  })
+
+  // K线系列
+  klineSeries = klineChart.addCandlestickSeries({
+    upColor: colors.value.histogramUpColor,
+    downColor: colors.value.histogramDownColor,
+    borderUpColor: colors.value.histogramUpColor,
+    borderDownColor: colors.value.histogramDownColor,
+    wickUpColor: colors.value.histogramUpColor,
+    wickDownColor: colors.value.histogramDownColor,
+  })
+
+  // 创建 MACD 图表
+  macdChart = createChart(macdContainer.value, {
+    width: macdContainer.value.clientWidth,
+    height: props.macdHeight,
+    layout: {
+      background: { color: colors.value.backgroundColor },
+      textColor: colors.value.textColor,
+    },
+    grid: {
+      vertLines: { color: 'rgba(255, 255, 255, 0.05)' },
+      horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
+    },
+    rightPriceScale: {
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+    },
+    timeScale: {
+      borderColor: 'rgba(255, 255, 255, 0.1)',
+      timeVisible: true,
+      secondsVisible: false,
+      visible: false,
+    },
+  })
+
+  // DIF 线
+  difSeries = macdChart.addLineSeries({
+    color: colors.value.difColor,
+    lineWidth: 2,
+    visible: visibility.value.dif,
+  })
+
+  // DEA 线
+  deaSeries = macdChart.addLineSeries({
+    color: colors.value.deaColor,
+    lineWidth: 2,
+    visible: visibility.value.dea,
+  })
+
+  // MACD 柱状图
+  histogramSeries = macdChart.addHistogramSeries({
+    color: colors.value.histogramUpColor,
+    visible: visibility.value.histogram,
+  })
+
+  // 同步时间轴
+  klineChart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+    if (range && macdChart) {
+      macdChart.timeScale().setVisibleLogicalRange(range)
+    }
+  })
+
+  macdChart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+    if (range && klineChart) {
+      klineChart.timeScale().setVisibleLogicalRange(range)
+    }
+  })
+
+  // 设置初始数据
+  if (props.klineData && props.klineData.length > 0) {
+    updateKlineData(props.klineData)
+  }
+  if (props.difData && props.difData.length > 0) {
+    updateDifData(props.difData)
+  }
+  if (props.deaData && props.deaData.length > 0) {
+    updateDeaData(props.deaData)
+  }
+  if (props.histogramData && props.histogramData.length > 0) {
+    updateHistogramData(props.histogramData)
+  }
+
+  // 添加特征点标记
+  if (props.features && props.features.length > 0) {
+    updateFeatures(props.features)
+  }
+
+  // 设置水印
+  if (props.showWatermark) {
+    addWatermark()
+  }
+
+  // 响应窗口大小变化
+  resizeObserver = new ResizeObserver(() => {
+    resizeCharts()
+  })
+
+  if (klineContainer.value) {
+    resizeObserver.observe(klineContainer.value)
+  }
+
+  performance.mark('macd-chart-init-end')
+  performance.measure('macd-chart-init', 'macd-chart-init-start', 'macd-chart-init-end')
+
+  emit('ready')
+}
+
+/**
+ * 更新 K 线数据
+ */
+function updateKlineData(data: CandlestickData[]) {
+  if (!klineSeries) return
+
+  const formatted = data.map(d => ({
+    time: d.time as any,
+    open: d.open,
+    high: d.high,
+    low: d.low,
+    close: d.close,
+  }))
+
+  klineSeries.setData(formatted)
+  klineChart?.timeScale().fitContent()
+}
+
+/**
+ * 更新 DIF 数据
+ */
+function updateDifData(data: LineData[]) {
+  if (!difSeries) return
+
+  const formatted = data.map(d => ({
+    time: d.time as any,
+    value: d.value,
+  }))
+
+  difSeries.setData(formatted)
+}
+
+/**
+ * 更新 DEA 数据
+ */
+function updateDeaData(data: LineData[]) {
+  if (!deaSeries) return
+
+  const formatted = data.map(d => ({
+    time: d.time as any,
+    value: d.value,
+  }))
+
+  deaSeries.setData(formatted)
+}
+
+/**
+ * 更新 MACD 柱状图数据
+ */
+function updateHistogramData(data: HistogramData[]) {
+  if (!histogramSeries) return
+
+  const formatted = data.map(d => ({
+    time: d.time as any,
+    value: d.value,
+    color: d.color || (d.value >= 0 ? colors.value.histogramUpColor : colors.value.histogramDownColor),
+  }))
+
+  histogramSeries.setData(formatted)
+}
+
+/**
+ * 获取特征点颜色
+ */
+function getFeatureColor(type: FeatureType): string {
+  switch (type) {
+    case FeatureType.GoldenCross:
+    case FeatureType.DoubleGoldenCross:
+      return '#FFD700'
+    case FeatureType.DeathCross:
+    case FeatureType.FailedGoldenCross:
+      return '#FF4444'
+    case FeatureType.TopDivergence:
+      return '#FF6B6B'
+    case FeatureType.BottomDivergence:
+      return '#4ECDC4'
+    case FeatureType.ZeroAxisSupport:
+      return '#4CAF50'
+    case FeatureType.ZeroAxisResistance:
+      return '#F44336'
+    case FeatureType.HistogramContraction:
+      return '#9C27B0'
+    case FeatureType.HistogramExpansion:
+      return '#00BCD4'
+    default:
+      return '#888888'
+  }
+}
+
+/**
+ * 获取特征点形状
+ */
+function getFeatureShape(type: FeatureType): 'circle' | 'arrowUp' | 'arrowDown' {
+  switch (type) {
+    case FeatureType.GoldenCross:
+    case FeatureType.DoubleGoldenCross:
+    case FeatureType.BottomDivergence:
+    case FeatureType.ZeroAxisSupport:
+      return 'arrowUp'
+    case FeatureType.DeathCross:
+    case FeatureType.FailedGoldenCross:
+    case FeatureType.TopDivergence:
+    case FeatureType.ZeroAxisResistance:
+      return 'arrowDown'
+    default:
+      return 'circle'
+  }
+}
+
+/**
+ * 清除所有标注线
+ */
+function clearAllMarkers() {
+  markerLines.forEach((marker) => {
+    try {
+      marker.remove()
+    } catch {
+      // 忽略
+    }
+  })
+  markerLines.clear()
+}
+
+/**
+ * 高亮当前播放位置的附近特征点
+ */
+function highlightFeatureAtIndex(index: number, features: Feature[]) {
+  // 找到距离当前索引最近的特征点
+  const nearbyFeature = features.find(f => {
+    const distance = Math.abs(f.index - index)
+    return distance <= 2 // 允许 ±2 的误差
+  })
+
+  if (nearbyFeature && nearbyFeature.index !== highlightedFeatureIndex.value) {
+    highlightedFeatureIndex.value = nearbyFeature.index
+
+    // 触发动画效果
+    const element = document.querySelector(`[data-feature-id="${nearbyFeature.id}"]`)
+    if (element) {
+      element.classList.add('feature-pulse')
+      setTimeout(() => {
+        element.classList.remove('feature-pulse')
+      }, 1000)
+    }
+  }
+}
+
+/**
+ * 更新特征点标记
+ */
+function updateFeatures(features: Feature[]) {
+  if (!klineSeries || !macdChart) return
+
+  // 清除现有标记
+  clearAllMarkers()
+
+  // 添加新标记
+  features.forEach(feature => {
+    const color = getFeatureColor(feature.type)
+    const shape = getFeatureShape(feature.type)
+
+    // 在 K 线图上添加标记
+    try {
+      const marker = klineSeries.createMarker({
+        time: feature.time as any,
+        position: 'aboveBar',
+        color,
+        shape,
+        text: feature.description,
+      })
+      markerLines.set(feature.id, marker)
+    } catch {
+      // 忽略已存在的标记
+    }
+  })
+}
+
+/**
+ * 添加水印
+ */
+function addWatermark() {
+  // TradingView Lightweight Charts 不直接支持水印
+  // 我们通过 CSS 定位一个透明层来模拟
+}
+
+/**
+ * 调整图表大小
+ */
+function resizeCharts() {
+  if (klineChart && klineContainer.value) {
+    klineChart.resize(klineContainer.value.clientWidth, props.klineHeight)
+  }
+  if (macdChart && macdContainer.value) {
+    macdChart.resize(macdContainer.value.clientWidth, props.macdHeight)
+  }
+}
+
+/**
+ * 更新可见性
+ */
+function updateVisibility(v: SubIndicatorVisibility) {
+  if (difSeries) difSeries.applyOptions({ visible: v.dif })
+  if (deaSeries) deaSeries.applyOptions({ visible: v.dea })
+  if (histogramSeries) histogramSeries.applyOptions({ visible: v.histogram })
+}
+
+/**
+ * 销毁图表
+ */
+function destroyCharts() {
+  resizeObserver?.disconnect()
+
+  if (klineChart) {
+    klineChart.remove()
+    klineChart = null
+    klineSeries = null
+  }
+
+  if (macdChart) {
+    macdChart.remove()
+    macdChart = null
+    difSeries = null
+    deaSeries = null
+    histogramSeries = null
+  }
+}
+
+// 监听属性变化
+watch(() => props.klineData, (newData) => {
+  if (newData && newData.length > 0) {
+    updateKlineData(newData)
+  }
+})
+
+watch(() => props.difData, (newData) => {
+  if (newData && newData.length > 0) {
+    updateDifData(newData)
+  }
+})
+
+watch(() => props.deaData, (newData) => {
+  if (newData && newData.length > 0) {
+    updateDeaData(newData)
+  }
+})
+
+watch(() => props.histogramData, (newData) => {
+  if (newData && newData.length > 0) {
+    updateHistogramData(newData)
+  }
+})
+
+watch(() => props.features, (newFeatures) => {
+  if (newFeatures && newFeatures.length > 0) {
+    updateFeatures(newFeatures)
+  }
+}, { deep: true })
+
+watch(() => props.visibility, (newVisibility) => {
+  if (newVisibility) {
+    updateVisibility(newVisibility)
+  }
+}, { deep: true })
+
+watch(() => props.currentIndex, (newIndex) => {
+  // 高亮当前播放位置附近的特征点
+  if (props.features && props.features.length > 0) {
+    highlightFeatureAtIndex(newIndex, props.features)
+  }
+}, { immediate: true })
+
+// 生命周期
+onMounted(() => {
+  initCharts()
+})
+
+onUnmounted(() => {
+  destroyCharts()
+})
+
+// 暴露方法
+defineExpose({
+  updateKlineData,
+  updateDifData,
+  updateDeaData,
+  updateHistogramData,
+  updateFeatures,
+  updateVisibility,
+  resizeCharts,
+  destroyCharts,
+})
+</script>
+
+<template>
+  <div ref="chartContainer" class="macd-chart-container">
+    <!-- K 线图表区域 -->
+    <div
+      ref="klineContainer"
+      class="kline-chart"
+      :style="{ height: `${klineHeight}px` }"
+    />
+
+    <!-- MACD 指标图表区域 -->
+    <div
+      ref="macdContainer"
+      class="macd-chart"
+      :style="{ height: `${macdHeight}px` }"
+    />
+
+    <!-- 水印 -->
+    <div v-if="showWatermark" class="watermark">
+      {{ WATERMARK_TEXT }}
+    </div>
+
+    <!-- 特征点提示层 -->
+    <div v-if="features && features.length > 0" class="feature-indicator">
+      <TransitionGroup name="feature-list">
+        <span
+          v-for="feature in features.filter(f => f.autoPause)"
+          :key="feature.id"
+          class="feature-badge"
+          :class="[feature.type, { active: highlightedFeatureIndex === feature.index }]"
+          :data-feature-id="feature.id"
+        >
+          <span class="badge-icon" :style="{ backgroundColor: getFeatureColor(feature.type) }" />
+          {{ feature.description }}
+        </span>
+      </TransitionGroup>
+    </div>
+
+    <!-- 当前播放位置指示器 -->
+    <div class="playhead-indicator" :style="{ left: `${(currentIndex / (klineData?.length || 1)) * 100}%` }" />
+  </div>
+</template>
+
+<style scoped>
+.macd-chart-container {
+  position: relative;
+  width: 100%;
+  background: v-bind('colors.backgroundColor');
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.kline-chart {
+  width: 100%;
+}
+
+.macd-chart {
+  width: 100%;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.watermark {
+  position: absolute;
+  bottom: calc(v-bind('macdHeight') + 10px + 8px);
+  right: 12px;
+  font-size: 12px;
+  color: v-bind('colors.watermarkColor');
+  pointer-events: none;
+  user-select: none;
+  z-index: 10;
+}
+
+.feature-indicator {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.feature-badge {
+  padding: 2px 8px;
+  font-size: 11px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+}
+
+.feature-badge.golden_cross,
+.feature-badge.double_golden_cross {
+  background: rgba(255, 215, 0, 0.3);
+  border: 1px solid #FFD700;
+}
+
+.feature-badge.death_cross,
+.feature-badge.failed_golden_cross {
+  background: rgba(255, 68, 68, 0.3);
+  border: 1px solid #FF4444;
+}
+
+.feature-badge.top_divergence {
+  background: rgba(255, 107, 107, 0.3);
+  border: 1px solid #FF6B6B;
+}
+
+.feature-badge.bottom_divergence {
+  background: rgba(78, 205, 196, 0.3);
+  border: 1px solid #4ECDC4;
+}
+
+.feature-badge.zero_axis_support {
+  background: rgba(76, 175, 80, 0.3);
+  border: 1px solid #4CAF50;
+}
+
+.feature-badge.zero_axis_resistance {
+  background: rgba(244, 67, 54, 0.3);
+  border: 1px solid #F44336;
+}
+
+.feature-badge.histogram_contraction {
+  background: rgba(156, 39, 176, 0.3);
+  border: 1px solid #9C27B0;
+}
+
+.feature-badge.histogram_expansion {
+  background: rgba(0, 188, 212, 0.3);
+  border: 1px solid #00BCD4;
+}
+
+/* 当前高亮的特征点 */
+.feature-badge.active {
+  transform: scale(1.1);
+  box-shadow: 0 0 12px rgba(255, 215, 0, 0.6);
+  animation: feature-glow 1.5s ease-in-out infinite;
+}
+
+/* 特征点脉冲动画 */
+.feature-badge.feature-pulse {
+  animation: feature-pulse 0.5s ease-out;
+}
+
+@keyframes feature-glow {
+  0%, 100% {
+    box-shadow: 0 0 8px rgba(255, 215, 0, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 16px rgba(255, 215, 0, 0.8);
+  }
+}
+
+@keyframes feature-pulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 特征点列表过渡动画 */
+.feature-list-enter-active,
+.feature-list-leave-active {
+  transition: all 0.3s ease;
+}
+
+.feature-list-enter-from,
+.feature-list-leave-to {
+  opacity: 0;
+  transform: translateY(-10px);
+}
+
+/* 播放头指示器 */
+.playhead-indicator {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(to bottom, #2196F3, rgba(33, 150, 243, 0.3));
+  pointer-events: none;
+  z-index: 20;
+  transition: left 0.1s ease;
+}
+
+.playhead-indicator::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -4px;
+  width: 10px;
+  height: 10px;
+  background: #2196F3;
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(33, 150, 243, 0.8);
+}
+</style>

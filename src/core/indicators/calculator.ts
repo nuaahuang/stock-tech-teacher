@@ -55,7 +55,7 @@ export function calculateIndicator(
       const fast = params.macd?.fast || 12
       const slow = params.macd?.slow || 26
       const signal = params.macd?.signal || 9
-      const values = calculateMACD(data, fast, slow, signal)
+      const values = calculateMACD(data, { fastPeriod: fast, slowPeriod: slow, signalPeriod: signal })
       result = { type, params: { fast, slow, signal }, data: values }
       break
     }
