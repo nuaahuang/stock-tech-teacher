@@ -115,7 +115,78 @@ export interface FeatureExplanation {
   /** 交易意义 */
   tradingSignificance: string
   /** 注意事项 */
- 注意事项?: string
+  注意事项?: string
+}
+
+/** 高亮样式配置 */
+export interface HighlightStyle {
+  /** K线边框颜色 */
+  klineBorderColor?: string
+  /** 垂直线颜色 */
+  lineColor?: string
+  /** 发光效果 */
+  glowColor?: string
+}
+
+/** 默认高亮样式 */
+export const DEFAULT_HIGHLIGHT_STYLE: HighlightStyle = {
+  klineBorderColor: '#FFD700',
+  lineColor: '#FFD700',
+  glowColor: 'rgba(255, 215, 0, 0.5)',
+}
+
+/** 特征点类型对应的默认高亮颜色 */
+export const FEATURE_HIGHLIGHT_COLORS: Record<FeatureType, HighlightStyle> = {
+  [FeatureType.GoldenCross]: {
+    klineBorderColor: '#FFD700',
+    lineColor: '#FFD700',
+    glowColor: 'rgba(255, 215, 0, 0.5)',
+  },
+  [FeatureType.DeathCross]: {
+    klineBorderColor: '#EF4444',
+    lineColor: '#EF4444',
+    glowColor: 'rgba(239, 68, 68, 0.5)',
+  },
+  [FeatureType.TopDivergence]: {
+    klineBorderColor: '#EF4444',
+    lineColor: '#EF4444',
+    glowColor: 'rgba(239, 68, 68, 0.5)',
+  },
+  [FeatureType.BottomDivergence]: {
+    klineBorderColor: '#10B981',
+    lineColor: '#10B981',
+    glowColor: 'rgba(16, 185, 129, 0.5)',
+  },
+  [FeatureType.ZeroAxisSupport]: {
+    klineBorderColor: '#10B981',
+    lineColor: '#10B981',
+    glowColor: 'rgba(16, 185, 129, 0.5)',
+  },
+  [FeatureType.ZeroAxisResistance]: {
+    klineBorderColor: '#EF4444',
+    lineColor: '#EF4444',
+    glowColor: 'rgba(239, 68, 68, 0.5)',
+  },
+  [FeatureType.HistogramContraction]: {
+    klineBorderColor: '#F59E0B',
+    lineColor: '#F59E0B',
+    glowColor: 'rgba(245, 158, 11, 0.5)',
+  },
+  [FeatureType.HistogramExpansion]: {
+    klineBorderColor: '#F59E0B',
+    lineColor: '#F59E0B',
+    glowColor: 'rgba(245, 158, 11, 0.5)',
+  },
+  [FeatureType.DoubleGoldenCross]: {
+    klineBorderColor: '#FFD700',
+    lineColor: '#FFD700',
+    glowColor: 'rgba(255, 215, 0, 0.5)',
+  },
+  [FeatureType.FailedGoldenCross]: {
+    klineBorderColor: '#EF4444',
+    lineColor: '#EF4444',
+    glowColor: 'rgba(239, 68, 68, 0.5)',
+  },
 }
 
 // ============================================

@@ -85,6 +85,8 @@ let difSeries: ISeriesApi<'Line'> | null = null
 let deaSeries: ISeriesApi<'Line'> | null = null
 let histogramSeries: ISeriesApi<'Histogram'> | null = null
 let playheadSeries: ISeriesApi<'Line'> | null = null
+let highlightLineSeries: ISeriesApi<'Line'> | null = null
+let highlightMacdLineSeries: ISeriesApi<'Line'> | null = null
 let resizeObserver: ResizeObserver | null = null
 
 // 计算颜色
@@ -152,6 +154,16 @@ function initCharts() {
     lastValueVisible: false,
   })
 
+  // 特征点高亮垂直线（K线图）
+  highlightLineSeries = klineChart.addLineSeries({
+    color: '#FFD700',
+    lineWidth: 1,
+    lineStyle: 2, // 虚线
+    visible: false,
+    priceLineVisible: false,
+    lastValueVisible: false,
+  })
+
   // 创建 MACD 图表
   macdChart = createChart(macdContainer.value, {
     width: macdContainer.value.clientWidth,
@@ -194,6 +206,16 @@ function initCharts() {
   histogramSeries = macdChart.addHistogramSeries({
     color: colors.value.histogramUpColor,
     visible: visibility.value.histogram,
+  })
+
+  // 特征点高亮垂直线（MACD图）
+  highlightMacdLineSeries = macdChart.addLineSeries({
+    color: '#FFD700',
+    lineWidth: 1,
+    lineStyle: 2, // 虚线
+    visible: false,
+    priceLineVisible: false,
+    lastValueVisible: false,
   })
 
   // 同步时间轴
@@ -401,6 +423,12 @@ function highlightFeatureAtIndex(index: number, features: Feature[]) {
   if (nearbyFeature && nearbyFeature.index !== highlightedFeatureIndex.value) {
     highlightedFeatureIndex.value = nearbyFeature.index
 
+    // 获取特征类型对应的高亮颜色
+    const color = featureTypeHighlightColors[nearbyFeature.type] || '#FFD700'
+
+    // 实际显示高亮垂直线
+    highlightFeature(nearbyFeature.index, color)
+
     // 触发动画效果
     const element = document.querySelector(`[data-feature-id="${nearbyFeature.id}"]`)
     if (element) {
@@ -421,25 +449,8 @@ function updateFeatures(features: Feature[]) {
   // 清除现有标记
   clearAllMarkers()
 
-  // 添加新标记
-  features.forEach(feature => {
-    const color = getFeatureColor(feature.type)
-    const shape = getFeatureShape(feature.type)
-
-    // 在 K 线图上添加标记
-    try {
-      const marker = klineSeries.createMarker({
-        time: feature.time as any,
-        position: 'aboveBar',
-        color,
-        shape,
-        text: feature.description,
-      })
-      markerLines.set(feature.id, marker)
-    } catch {
-      // 忽略已存在的标记
-    }
-  })
+  // 特征点标记现在通过高亮线显示，无需额外标记
+  // 特征点信息通过 FeatureTooltip 显示
 }
 
 /**
@@ -513,6 +524,98 @@ function scrollToPosition(index: number) {
   if (klineChart) {
     klineChart.timeScale().scrollToPosition(index, true)
   }
+}
+
+/**
+ * 滚动到特征点位置并高亮
+ */
+function scrollToFeature(index: number) {
+  if (!klineChart || !props.klineData || props.klineData.length === 0) return
+
+  // 滚动图表使特征点居中
+  klineChart.timeScale().scrollToPosition(index, true)
+
+  // 获取特征类型以确定高亮颜色
+  const feature = props.features?.find(f => f.index === index)
+  const defaultStyle = feature ? { lineColor: featureTypeHighlightColors[feature.type] || '#FFD700' } : { lineColor: '#FFD700' }
+
+  // 高亮显示
+  highlightFeature(index, defaultStyle.lineColor)
+}
+
+/**
+ * 高亮指定位置的特征点
+ */
+function highlightFeature(index: number, color: string = '#FFD700') {
+  if (!klineChart || !macdChart || !props.klineData || props.klineData.length === 0) return
+
+  // 获取对应K线的时间
+  const kline = props.klineData[index]
+  if (!kline) return
+
+  const time = kline.time as any
+
+  // 更新K线图高亮线
+  if (highlightLineSeries) {
+    highlightLineSeries.setData([
+      { time, value: kline.low - 10 }, // 从K线下方开始
+      { time, value: kline.high + 10 }, // 到K线上方结束
+    ])
+    highlightLineSeries.applyOptions({
+      color,
+      visible: true,
+    })
+  }
+
+  // 同步更新MACD图高亮线
+  if (highlightMacdLineSeries && props.histogramData && props.histogramData.length > index) {
+    const macdValue = props.histogramData[index].value
+    const absValue = Math.max(Math.abs(macdValue) + 0.5, 1)
+    highlightMacdLineSeries.setData([
+      { time, value: -absValue },
+      { time, value: absValue },
+    ])
+    highlightMacdLineSeries.applyOptions({
+      color,
+      visible: true,
+    })
+  }
+
+  // 更新当前高亮索引
+  highlightedFeatureIndex.value = index
+}
+
+/**
+ * 清除高亮
+ */
+function clearHighlight() {
+  if (highlightLineSeries) {
+    highlightLineSeries.setData([])
+    highlightLineSeries.applyOptions({ visible: false })
+  }
+
+  if (highlightMacdLineSeries) {
+    highlightMacdLineSeries.setData([])
+    highlightMacdLineSeries.applyOptions({ visible: false })
+  }
+
+  highlightedFeatureIndex.value = null
+}
+
+/**
+ * 特征类型对应的高亮颜色
+ */
+const featureTypeHighlightColors: Record<string, string> = {
+  [FeatureType.GoldenCross]: '#FFD700',
+  [FeatureType.DeathCross]: '#EF4444',
+  [FeatureType.TopDivergence]: '#EF4444',
+  [FeatureType.BottomDivergence]: '#10B981',
+  [FeatureType.ZeroAxisSupport]: '#10B981',
+  [FeatureType.ZeroAxisResistance]: '#EF4444',
+  [FeatureType.HistogramContraction]: '#F59E0B',
+  [FeatureType.HistogramExpansion]: '#F59E0B',
+  [FeatureType.DoubleGoldenCross]: '#FFD700',
+  [FeatureType.FailedGoldenCross]: '#EF4444',
 }
 
 /**
@@ -613,6 +716,9 @@ defineExpose({
   resizeCharts,
   destroyCharts,
   scrollToPosition,
+  scrollToFeature,
+  highlightFeature,
+  clearHighlight,
 })
 </script>
 

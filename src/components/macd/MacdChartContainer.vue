@@ -10,6 +10,7 @@ import { useCaseStore } from '@/stores/case.store'
 import { useAnimationStore } from '@/stores/animation.store'
 import MacdChart from '@/components/charts/MacdChart.vue'
 import FeatureJumpBar from './FeatureJumpBar.vue'
+import FeatureTooltip from './FeatureTooltip.vue'
 import type { Feature } from '@/core/macd/types'
 
 const macdStore = useMacdStore()
@@ -19,9 +20,15 @@ const animationStore = useAnimationStore()
 // Refs
 const chartRef = ref<InstanceType<typeof MacdChart> | null>(null)
 
+// Tooltip 状态
+const tooltipVisible = ref(false)
+const tooltipPosition = ref({ x: 0, y: 0 })
+const hoveredFeature = ref<Feature | null>(null)
+
 // Props
 const props = defineProps<{
   features: Feature[]
+  highlightIndex?: number | null
 }>()
 
 // 跳转到指定位置
@@ -29,9 +36,94 @@ function jumpToPosition(index: number) {
   chartRef.value?.scrollToPosition(index)
 }
 
+// 跳转到特征点并高亮
+function scrollToFeature(index: number) {
+  chartRef.value?.scrollToFeature(index)
+}
+
+// 高亮指定位置
+function highlightFeature(index: number, color?: string) {
+  chartRef.value?.highlightFeature(index, color)
+}
+
+// 清除高亮
+function clearHighlight() {
+  chartRef.value?.clearHighlight()
+  tooltipVisible.value = false
+}
+
+// 处理 FeatureJumpBar 的跳转事件
+function handleJump(index: number) {
+  // 这里触发父组件的事件，让父组件决定如何处理
+  emit('jumpToFeature', index)
+}
+
+// 处理 FeatureJumpBar 的清除高亮事件
+function handleClearHighlight() {
+  emit('clearHighlight')
+}
+
+// 显示悬浮卡片
+function showTooltip(feature: Feature, event: MouseEvent) {
+  hoveredFeature.value = feature
+  tooltipPosition.value = {
+    x: event.clientX,
+    y: event.clientY,
+  }
+  tooltipVisible.value = true
+}
+
+// 隐藏悬浮卡片
+function hideTooltip() {
+  tooltipVisible.value = false
+  hoveredFeature.value = null
+}
+
+// 处理图表区域鼠标移动
+function handleChartMouseMove(event: MouseEvent) {
+  // 如果没有高亮点，不显示 tooltip
+  if (props.highlightIndex === null || props.highlightIndex === undefined) {
+    hideTooltip()
+    return
+  }
+
+  // 查找对应的高亮特征点
+  const feature = props.features.find(f => f.index === props.highlightIndex)
+  if (feature) {
+    showTooltip(feature, event)
+  }
+}
+
+// 处理图表区域鼠标离开
+function handleChartMouseLeave() {
+  hideTooltip()
+}
+
+// 处理特征标签栏鼠标进入
+function handleBarMouseEnter(event: MouseEvent) {
+  // 从事件目标获取 feature 数据
+  const button = event.target as HTMLElement
+  const featureId = button.dataset.featureId
+  if (featureId) {
+    const feature = props.features.find(f => f.id === featureId)
+    if (feature) {
+      showTooltip(feature, event)
+    }
+  }
+}
+
+// 事件
+const emit = defineEmits<{
+  jumpToFeature: [index: number]
+  clearHighlight: []
+}>()
+
 // 暴露方法
 defineExpose({
   jumpToPosition,
+  scrollToFeature,
+  highlightFeature,
+  clearHighlight,
 })
 
 // 计算属性
@@ -59,7 +151,11 @@ const theme = computed(() => macdStore.theme)
 <template>
   <div class="macd-chart-container" :class="{ dark: isDark, light: !isDark }">
     <!-- 图表区域 -->
-    <div class="chart-area">
+    <div
+      class="chart-area"
+      @mousemove="handleChartMouseMove"
+      @mouseleave="handleChartMouseLeave"
+    >
       <MacdChart
         ref="chartRef"
         :kline-data="chartKlineData"
@@ -83,9 +179,20 @@ const theme = computed(() => macdStore.theme)
       <FeatureJumpBar
         :features="features"
         :current-index="currentIndex"
-        :on-jump="jumpToPosition"
+        :highlight-index="highlightIndex"
+        :on-jump="handleJump"
+        :on-clear-highlight="handleClearHighlight"
+        @mouseenter="handleBarMouseEnter"
       />
     </div>
+
+    <!-- 悬浮信息卡片 -->
+    <FeatureTooltip
+      :feature="hoveredFeature"
+      :visible="tooltipVisible"
+      :position="tooltipPosition"
+      :theme="theme"
+    />
   </div>
 </template>
 

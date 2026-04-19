@@ -19,6 +19,7 @@ const caseStore = useCaseStore()
 const isMobile = ref(window.innerWidth < 768)
 const isTablet = ref(window.innerWidth >= 768 && window.innerWidth < 1200)
 const chartContainerRef = ref<InstanceType<typeof MacdChartContainer> | null>(null)
+const highlightIndex = ref<number | null>(null)
 
 // 计算属性
 const isLoading = computed(() => caseStore.isLoading)
@@ -45,6 +46,18 @@ function handleCategoryChange(category: CaseCategory | null) {
 // 难度筛选变化
 function handleDifficultyChange(difficulty: Difficulty | null) {
   caseStore.setDifficultyFilter(difficulty)
+}
+
+// 跳转到特征点
+function handleJumpToFeature(index: number) {
+  highlightIndex.value = index
+  chartContainerRef.value?.scrollToFeature(index)
+}
+
+// 清除高亮
+function handleClearHighlight() {
+  highlightIndex.value = null
+  chartContainerRef.value?.clearHighlight()
 }
 
 // 初始化
@@ -85,7 +98,12 @@ onMounted(async () => {
         <main class="right-panel">
           <!-- 图表容器 -->
           <div class="chart-container">
-            <MacdChartContainer :features="features" />
+            <MacdChartContainer
+              :features="features"
+              :highlight-index="highlightIndex"
+              @jump-to-feature="handleJumpToFeature"
+              @clear-highlight="handleClearHighlight"
+            />
           </div>
 
           <!-- 案例库区域 -->
@@ -107,7 +125,12 @@ onMounted(async () => {
       <div v-else class="mobile-layout">
         <!-- 图表区域 -->
         <div class="mobile-chart">
-          <MacdChartContainer :features="features" />
+          <MacdChartContainer
+            :features="features"
+            :highlight-index="highlightIndex"
+            @jump-to-feature="handleJumpToFeature"
+            @clear-highlight="handleClearHighlight"
+          />
         </div>
 
         <!-- 案例库区域 -->

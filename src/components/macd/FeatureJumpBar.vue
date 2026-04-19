@@ -13,12 +13,21 @@ const props = withDefaults(defineProps<{
   features?: Feature[]
   /** 当前索引 */
   currentIndex?: number
+  /** 高亮的索引 */
+  highlightIndex?: number | null
   /** 点击回调 */
   onJump?: (index: number) => void
+  /** 取消高亮回调 */
+  onClearHighlight?: () => void
+  /** 鼠标进入标签回调 */
+  onMouseEnter?: (feature: Feature, event: MouseEvent) => void
 }>(), {
   features: () => [],
   currentIndex: -1,
+  highlightIndex: null,
   onJump: () => {},
+  onClearHighlight: () => {},
+  onMouseEnter: () => {},
 })
 
 // 特征点类型映射
@@ -56,14 +65,28 @@ const jumpableFeatures = computed(() => {
     label: featureTypeLabels[f.type] || f.type,
     color: featureTypeColors[f.type] || '#2196F3',
     isCurrent: f.index === props.currentIndex,
+    isHighlighted: f.index === props.highlightIndex,
   }))
 })
 
 /**
- * 跳转到特征点
+ * 跳转到特征点或取消高亮
  */
-function jumpToFeature(index: number) {
-  props.onJump(index)
+function jumpToFeature(feature: Feature) {
+  // 如果当前已经是高亮点，点击取消
+  if (props.highlightIndex === feature.index) {
+    props.onClearHighlight()
+  } else {
+    // 否则跳转到该位置并高亮
+    props.onJump(feature.index)
+  }
+}
+
+/**
+ * 鼠标进入标签
+ */
+function handleMouseEnter(feature: Feature, event: MouseEvent) {
+  props.onMouseEnter?.(feature, event)
 }
 </script>
 
@@ -74,10 +97,12 @@ function jumpToFeature(index: number) {
       <button
         v-for="feature in jumpableFeatures"
         :key="feature.id"
+        :data-feature-id="feature.id"
         class="feature-tag"
-        :class="{ active: feature.isCurrent }"
+        :class="{ active: feature.isHighlighted }"
         :style="{ '--tag-color': feature.color }"
-        @click="jumpToFeature(feature.index)"
+        @click="jumpToFeature(feature)"
+        @mouseenter="handleMouseEnter"
         :title="`跳转到第 ${feature.index + 1} 帧: ${feature.label}`"
       >
         {{ feature.label }}
