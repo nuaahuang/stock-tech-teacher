@@ -5,19 +5,19 @@
 
 import type { CaseMeta, TeachingCase, Kline, IndicatorData } from '@/components/framework/types'
 
+// 静态导入各指标的数据生成器
+import * as macdGenerator from '@/core/macd/dataGenerator'
+import * as maGenerator from '@/core/ma/dataGenerator'
+
 /**
  * 获取案例元数据列表（统一入口）
  */
-export async function getCaseMetadata(indicatorId: string): Promise<CaseMeta[]> {
+export function getCaseMetadata(indicatorId: string): CaseMeta[] {
   switch (indicatorId) {
-    case 'macd': {
-      const { getCaseMetadata: getMacdMetadata } = await import(`@/core/${indicatorId}/dataGenerator`)
-      return getMacdMetadata()
-    }
-    case 'ma': {
-      const { getCaseMetadata: getMaMetadata } = await import(`@/core/${indicatorId}/dataGenerator`)
-      return getMaMetadata()
-    }
+    case 'macd':
+      return macdGenerator.getCaseMetadata()
+    case 'ma':
+      return maGenerator.getCaseMetadata()
     default:
       console.warn(`未找到指标 ${indicatorId} 的数据生成器`)
       return []
@@ -27,29 +27,31 @@ export async function getCaseMetadata(indicatorId: string): Promise<CaseMeta[]> 
 /**
  * 获取案例数据（统一入口）
  */
-export async function getCaseById(indicatorId: string, caseId: string): Promise<TeachingCase | null> {
+export function getCaseById(indicatorId: string, caseId: string): TeachingCase | null {
   switch (indicatorId) {
     case 'macd': {
-      const { getCaseById: getMacdCase } = await import(`@/core/${indicatorId}/dataGenerator`)
-      const caseData = getMacdCase(caseId)
+      const caseData = macdGenerator.getCaseById(caseId)
       if (caseData) {
-        // 适配：将 macdData 转换为 indicatorData
+        // 适配：将 macdData 转换为 indicatorData，添加 klineCount 和 featureCount
         return {
           ...caseData,
+          klineCount: caseData.klines.length,
+          featureCount: caseData.features.length,
           indicatorData: (caseData as any).macdData as IndicatorData[],
-        }
+        } as TeachingCase
       }
       return null
     }
     case 'ma': {
-      const { getCaseById: getMaCase } = await import(`@/core/${indicatorId}/dataGenerator`)
-      const caseData = getMaCase(caseId)
+      const caseData = maGenerator.getCaseById(caseId)
       if (caseData) {
-        // 适配：将 maData 转换为 indicatorData
+        // 适配：将 maData 转换为 indicatorData，添加 klineCount 和 featureCount
         return {
           ...caseData,
+          klineCount: caseData.klines.length,
+          featureCount: caseData.features.length,
           indicatorData: (caseData as any).maData as IndicatorData[],
-        }
+        } as TeachingCase
       }
       return null
     }
@@ -59,24 +61,4 @@ export async function getCaseById(indicatorId: string, caseId: string): Promise<
   }
 }
 
-/**
- * 计算指标数据（统一入口）
- */
-export async function calculateIndicator(
-  indicatorId: string,
-  klines: Kline[],
-  params: Record<string, number>
-): Promise<IndicatorData[]> {
-  switch (indicatorId) {
-    case 'macd': {
-      const { calculateMACD } = await import(`@/core/indicators/macd`)
-      return calculateMACD(klines, params)
-    }
-    case 'ma': {
-      const { calculateMA } = await import(`@/core/indicators/ma`)
-      return calculateMA(klines, params) as IndicatorData[]
-    }
-    default:
-      return []
-  }
-}
+

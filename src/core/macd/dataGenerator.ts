@@ -1191,7 +1191,8 @@ export const CASE_METADATA: TeachingCaseMeta[] = TEACHING_CASES.map(generateCase
  * 获取案例元数据（通用接口）
  */
 export function getCaseMetadata(): import('@/components/framework/types').CaseMeta[] {
-  return CASE_METADATA.map(c => ({
+  // 从 TEACHING_CASES（完整案例）中提取元数据
+  return TEACHING_CASES.map(c => ({
     id: c.id,
     name: c.name,
     nameEn: c.nameEn,
