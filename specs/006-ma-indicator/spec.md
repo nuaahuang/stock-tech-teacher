@@ -435,3 +435,135 @@ SMA = (C1 + C2 + ... + Cn) / n
 | 形态分析 | 零轴、柱状图 | 支撑阻力、收敛发散 |
 | 综合应用 | - | 葛兰碧八大法则 |
 | 参数 | 固定(12,26,9) | 固定(5,10,20,60) |
+
+---
+
+## 11. 实现细节备忘
+
+> 以下是开发过程中遇到的问题和解决方案，供后续参考。
+
+### 11.1 图表组件样式
+
+**问题**: MA 图表父容器样式与 MACD 不一致
+
+**解决方案**:
+- MaChart 组件根元素使用 `class="ma-chart-root"`（避免与 ChartContainer 添加的 `class="ma-chart"` 冲突）
+- `.chart-area` 不设置 background 色，背景色由更外层容器控制
+- MaChart 内部 `.chart-container` 高度设为 `100%`
+
+### 11.2 Tooltip 功能
+
+**问题**: 
+1. tooltip 不跟随鼠标移动
+2. tooltip 缺少检测逻辑字段
+3. tooltip 背景透明（玻璃效果）
+
+**解决方案**:
+1. **跟随鼠标**: 在 `ChartContainer` 中添加 `handleChartMouseMove`，当有高亮特征时更新 tooltip 位置
+   ```typescript
+   const currentHighlightIndex = ref<number | null>(null)
+   
+   function handleChartMouseMove(event: MouseEvent) {
+     if (currentHighlightIndex.value !== null) {
+       const feature = props.features.find(f => f.index === currentHighlightIndex.value)
+       if (feature) {
+         hoveredFeature.value = feature
+         tooltipPosition.value = { x: event.clientX, y: event.clientY }
+       }
+     }
+   }
+   ```
+
+2. **检测逻辑字段**: 使用 `(feature.explanation as any)['检测逻辑']` 读取中文 key
+   ```typescript
+   function getDetectionLogic(feature: Feature): string {
+     return (feature.explanation as any)['检测逻辑'] || ''
+   }
+   ```
+
+3. **实色背景**: 移除 `backdrop-filter` 和 `color-mix` 透明效果，使用实色
+   ```css
+   .feature-tooltip {
+     background: #FFFFFF;
+     border: 1px solid #C3C5D8;
+     /* 不使用 backdrop-filter */
+   }
+   ```
+
+### 11.3 星星标记（Markers）
+
+**问题**: 点击特征标签后图上看不到星星标记
+
+**排查要点**:
+- `scrollToFeature` → `highlightFeature` 调用链是否正确
+- `candlestickSeries` 是否已初始化
+- markers 的 `time` 格式是否与 candlestickSeries 数据一致
+- lightweight-charts v4 支持 `shape: 'arrowUp'` + `text: '★'`
+
+### 11.4 均线显示切换
+
+**问题**: 需要像 MACD 一样支持切换显示/隐藏各条均线
+
+**解决方案**:
+1. **MaChart** 中添加 `updateVisibility()` 函数，使用 `series.applyOptions({ visible })`
+   ```typescript
+   function updateVisibility() {
+     const v = props.visibility ?? {}
+     if (ma5Series) ma5Series.applyOptions({ visible: v.ma5 !== false })
+     // ...
+   }
+   ```
+
+2. **visibility 数据流**: 
+   - `ma.config.ts` 定义 `defaultVisibility`
+   - `indicator.store.ts` 管理 visibility 状态
+   - `IndicatorPage` → `ChartContainer` → `MaChart` 逐层传递
+
+3. **InfoPanel** 使用 chip 样式（参考 MACD 的 `SubIndicatorToggle`）
+   - 发光指示点（激活时带 box-shadow）
+   - 激活时边框高亮
+   - 支持键盘操作
+
+### 11.5 初始化错误处理
+
+**问题**: `Cannot read properties of null (reading 'clientWidth')`
+
+**原因**: 异步导入 lightweight-charts 时，组件可能已卸载
+
+**解决方案**:
+```typescript
+import('lightweight-charts').then((module) => {
+  // 检查组件是否已卸载
+  if (!chartContainer.value) return
+  
+  const container = chartContainer.value as HTMLElement
+  chart = createChart(container, {
+    width: container.clientWidth || 800,  // 提供默认值
+    height: container.clientHeight || 400,
+  })
+})
+```
+
+### 11.6 FeatureExplanation 接口
+
+**注意**: MA 的 `FeatureExplanation` 接口需要包含中文 key 的字段（与 MACD 保持一致）：
+
+```typescript
+interface FeatureExplanation {
+  phenomenon: string        // 现象
+  reason: string           // 原因
+  tradingSignificance: string  // 交易意义
+  notes?: string           // 注意
+  '检测逻辑'?: string      // 检测逻辑（中文 key）
+}
+```
+
+---
+
+## 12. 实施记录
+
+| 日期 | 版本 | 变更内容 |
+|------|------|----------|
+| 2026-04-19 | v0.1.0 | 创建需求规格 |
+| 2026-04-19 | v1.0.0 | 确认需求，6个基础案例 + 1个葛兰碧法则 |
+| 2026-04-19 | v1.1.0 | 添加 tooltip 跟随鼠标、检测逻辑、均线切换功能 |
