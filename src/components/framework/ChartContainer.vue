@@ -4,9 +4,10 @@
  * 整合图表、播放线和特征点标注
  */
 
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useAnimationStore } from '@/stores/animation.store'
 import type { Feature, Kline, IndicatorData } from './types'
+import MaChart from '@/components/charts/MaChart.vue'
 
 const props = defineProps<{
   config: {
@@ -114,8 +115,18 @@ defineExpose({ scrollToFeature, clearHighlight })
   <div class="chart-container-wrapper">
     <!-- 图表区域 -->
     <div class="chart-area" @mousemove="handleChartMouseMove">
-      <!-- TODO: 集成通用 Chart 组件 -->
-      <div class="chart-placeholder">
+      <!-- MA 图表 -->
+      <MaChart
+        v-if="config.meta.id === 'ma'"
+        ref="chartRef"
+        :kline-data="klines"
+        :ma-data="indicatorData as any[]"
+        :features="features"
+        :current-index="animationStore.currentIndex"
+        :is-playing="animationStore.isPlaying"
+      />
+      <!-- 其他指标的占位符 -->
+      <div v-else class="chart-placeholder">
         <p>图表组件 - {{ config.meta.name }}</p>
         <p class="chart-info">K线: {{ klines.length }} | 特征点: {{ features.length }}</p>
       </div>

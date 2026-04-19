@@ -45,12 +45,11 @@ export function getCaseById(indicatorId: string, caseId: string): TeachingCase |
     case 'ma': {
       const caseData = maGenerator.getCaseById(caseId)
       if (caseData) {
-        // 适配：将 maData 转换为 indicatorData，添加 klineCount 和 featureCount
+        // MA 案例已使用 indicatorData，直接使用
         return {
           ...caseData,
           klineCount: caseData.klines.length,
           featureCount: caseData.features.length,
-          indicatorData: (caseData as any).maData as IndicatorData[],
         } as TeachingCase
       }
       return null
