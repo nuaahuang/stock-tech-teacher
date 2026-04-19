@@ -11,9 +11,9 @@ import type {
   SubIndicatorVisibility,
   MACDChartColors,
   Feature,
-  FeatureType
 } from '@/core/macd/types'
 import {
+  FeatureType,
   DARK_THEME_COLORS,
   LIGHT_THEME_COLORS,
   DEFAULT_SUB_INDICATOR_VISIBILITY,
@@ -44,6 +44,8 @@ const props = withDefaults(defineProps<{
   features?: Feature[]
   /** 当前播放索引 */
   currentIndex?: number
+  /** 是否正在播放 */
+  isPlaying?: boolean
   /** K线区域高度 */
   klineHeight?: number
   /** MACD 区域高度 */
@@ -54,6 +56,7 @@ const props = withDefaults(defineProps<{
   klineHeight: 300,
   macdHeight: 150,
   currentIndex: 0,
+  isPlaying: false,
 })
 
 const emit = defineEmits<{
@@ -81,6 +84,7 @@ let klineSeries: ISeriesApi<'Candlestick'> | null = null
 let difSeries: ISeriesApi<'Line'> | null = null
 let deaSeries: ISeriesApi<'Line'> | null = null
 let histogramSeries: ISeriesApi<'Histogram'> | null = null
+let playheadSeries: ISeriesApi<'Line'> | null = null
 let resizeObserver: ResizeObserver | null = null
 
 // 计算颜色
@@ -108,6 +112,7 @@ function initCharts() {
     layout: {
       background: { color: colors.value.backgroundColor },
       textColor: colors.value.textColor,
+      attributionLogo: false,
     },
     grid: {
       vertLines: { color: 'rgba(255, 255, 255, 0.05)' },
@@ -123,17 +128,28 @@ function initCharts() {
       borderColor: 'rgba(255, 255, 255, 0.1)',
       timeVisible: true,
       secondsVisible: false,
+      rightOffset: -1000, // 较大的偏移让数据从左侧开始
     },
   })
 
   // K线系列
   klineSeries = klineChart.addCandlestickSeries({
-    upColor: colors.value.histogramUpColor,
-    downColor: colors.value.histogramDownColor,
-    borderUpColor: colors.value.histogramUpColor,
-    borderDownColor: colors.value.histogramDownColor,
-    wickUpColor: colors.value.histogramUpColor,
-    wickDownColor: colors.value.histogramDownColor,
+    upColor: colors.value.klineUpColor,
+    downColor: colors.value.klineDownColor,
+    borderUpColor: colors.value.klineUpColor,
+    borderDownColor: colors.value.klineDownColor,
+    wickUpColor: colors.value.klineUpColor,
+    wickDownColor: colors.value.klineDownColor,
+  })
+
+  // 播放头垂直线（初始隐藏）
+  playheadSeries = klineChart.addLineSeries({
+    color: '#2196F3',  // 蓝色线
+    lineWidth: 1,
+    lineStyle: 0,
+    visible: false,
+    priceLineVisible: false,
+    lastValueVisible: false,
   })
 
   // 创建 MACD 图表
@@ -143,6 +159,7 @@ function initCharts() {
     layout: {
       background: { color: colors.value.backgroundColor },
       textColor: colors.value.textColor,
+      attributionLogo: false,
     },
     grid: {
       vertLines: { color: 'rgba(255, 255, 255, 0.05)' },
@@ -216,6 +233,24 @@ function initCharts() {
     addWatermark()
   }
 
+  // 数据加载完成后，滚动到最左侧
+  setTimeout(() => {
+    if (klineChart && props.klineData && props.klineData.length > 0) {
+      // 先 fitContent 获取数据的完整范围
+      klineChart.timeScale().fitContent()
+      
+      // 然后设置可见范围，让左边留出空白区域
+      const logicalRange = klineChart.timeScale().getVisibleLogicalRange()
+      if (logicalRange) {
+        // 左边留出少量空白
+        klineChart.timeScale().setVisibleLogicalRange({
+          from: -2,
+          to: logicalRange.to,
+        })
+      }
+    }
+  }, 100)
+
   // 响应窗口大小变化
   resizeObserver = new ResizeObserver(() => {
     resizeCharts()
@@ -246,7 +281,6 @@ function updateKlineData(data: CandlestickData[]) {
   }))
 
   klineSeries.setData(formatted)
-  klineChart?.timeScale().fitContent()
 }
 
 /**
@@ -438,6 +472,50 @@ function updateVisibility(v: SubIndicatorVisibility) {
 }
 
 /**
+ * 更新播放头位置
+ */
+function updatePlayhead(index: number) {
+  if (!playheadSeries || !klineChart || !props.klineData) return
+  
+  if (index >= 0 && index < props.klineData.length) {
+    const kline = props.klineData[index]
+    const time = kline.time as any
+    const high = kline.high
+    const low = kline.low
+    
+    // 使用固定价格范围绘制垂直线
+    const priceTop = high + (high - low) * 3
+    const priceBottom = low - (high - low) * 3
+    
+    // 获取下一根K线的时间确保时间升序
+    const nextIndex = index + 1
+    const nextTime = nextIndex < props.klineData.length 
+      ? props.klineData[nextIndex].time as any 
+      : undefined
+    
+    // 设置播放头垂直线（两点必须时间升序）
+    const lineData = [{ time, value: priceBottom }]
+    if (nextTime) {
+      lineData.push({ time: nextTime, value: priceTop })
+    }
+    
+    playheadSeries.setData(lineData as any)
+    
+    // 自动滚动到当前K线位置
+    klineChart.timeScale().scrollToPosition(5, false)
+  }
+}
+
+/**
+ * 滚动到指定K线位置
+ */
+function scrollToPosition(index: number) {
+  if (klineChart) {
+    klineChart.timeScale().scrollToPosition(index, true)
+  }
+}
+
+/**
  * 销毁图表
  */
 function destroyCharts() {
@@ -447,6 +525,7 @@ function destroyCharts() {
     klineChart.remove()
     klineChart = null
     klineSeries = null
+    playheadSeries = null
   }
 
   if (macdChart) {
@@ -500,7 +579,19 @@ watch(() => props.currentIndex, (newIndex) => {
   if (props.features && props.features.length > 0) {
     highlightFeatureAtIndex(newIndex, props.features)
   }
+  // 更新播放头位置
+  updatePlayhead(newIndex)
 }, { immediate: true })
+
+watch(() => props.isPlaying, (playing) => {
+  // 播放/暂停时显示/隐藏播放头
+  if (playheadSeries) {
+    playheadSeries.applyOptions({ visible: playing })
+  }
+  if (playing && props.klineData && props.klineData.length > 0) {
+    updatePlayhead(props.currentIndex || 0)
+  }
+})
 
 // 生命周期
 onMounted(() => {
@@ -521,6 +612,7 @@ defineExpose({
   updateVisibility,
   resizeCharts,
   destroyCharts,
+  scrollToPosition,
 })
 </script>
 
@@ -545,24 +637,7 @@ defineExpose({
       {{ WATERMARK_TEXT }}
     </div>
 
-    <!-- 特征点提示层 -->
-    <div v-if="features && features.length > 0" class="feature-indicator">
-      <TransitionGroup name="feature-list">
-        <span
-          v-for="feature in features.filter(f => f.autoPause)"
-          :key="feature.id"
-          class="feature-badge"
-          :class="[feature.type, { active: highlightedFeatureIndex === feature.index }]"
-          :data-feature-id="feature.id"
-        >
-          <span class="badge-icon" :style="{ backgroundColor: getFeatureColor(feature.type) }" />
-          {{ feature.description }}
-        </span>
-      </TransitionGroup>
-    </div>
-
-    <!-- 当前播放位置指示器 -->
-    <div class="playhead-indicator" :style="{ left: `${(currentIndex / (klineData?.length || 1)) * 100}%` }" />
+    
   </div>
 </template>
 
@@ -595,16 +670,7 @@ defineExpose({
   z-index: 10;
 }
 
-.feature-indicator {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  z-index: 10;
-  pointer-events: none;
-}
+
 
 .feature-badge {
   padding: 2px 8px;
@@ -723,5 +789,12 @@ defineExpose({
   background: #2196F3;
   border-radius: 50%;
   box-shadow: 0 0 8px rgba(33, 150, 243, 0.8);
+}
+
+/* 隐藏 TradingView logo */
+:deep(.tv-attr-logo),
+:deep([class*="tv-attr-logo"]),
+:deep(.tv-chart-logo) {
+  display: none !important;
 }
 </style>

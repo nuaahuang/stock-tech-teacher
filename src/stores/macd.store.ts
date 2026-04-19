@@ -61,7 +61,7 @@ export const useMacdStore = defineStore('macd', () => {
     return macdData.value.map(d => ({
       time: d.time,
       value: d.macd,
-      color: d.macd >= 0 ? '#26a69a' : '#ef5350',
+      // 不硬编码颜色，让图表组件根据主题配置决定颜色
     }))
   })
 

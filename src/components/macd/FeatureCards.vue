@@ -4,8 +4,10 @@
  * 在关键点自动弹出特征说明
  */
 
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useAnimationStore } from '@/stores/animation.store'
 import type { Feature, MACDChartTheme } from '@/core/macd/types'
+import FeatureJumpBar from './FeatureJumpBar.vue'
 
 const props = withDefaults(defineProps<{
   features: Feature[]
@@ -14,6 +16,13 @@ const props = withDefaults(defineProps<{
 }>(), {
   theme: 'dark',
 })
+
+const animationStore = useAnimationStore()
+
+// 跳转到指定位置
+function jumpToPosition(index: number) {
+  animationStore.seekTo(index)
+}
 
 // 当前特征点
 const currentFeature = computed(() => {
@@ -68,56 +77,72 @@ function getFeatureTypeColor(type: string): string {
 </script>
 
 <template>
-  <Transition name="card-fade">
-    <div
-      v-if="isVisible && currentFeature"
-      class="feature-cards"
-      :class="{ dark: isDark, light: !isDark }"
-    >
-      <div class="card-header">
-        <span
-          class="feature-badge"
-          :style="{ backgroundColor: getFeatureTypeColor(currentFeature.type) }"
-        >
-          {{ getFeatureTypeLabel(currentFeature.type) }}
-        </span>
-        <span class="feature-priority" :class="currentFeature.priority">
-          {{ currentFeature.priority === 'high' ? '重要' : currentFeature.priority === 'medium' ? '一般' : '辅助' }}
-        </span>
-      </div>
+  <div class="feature-cards-wrapper">
+    <!-- 特征说明卡片 -->
+    <Transition name="card-fade">
+      <div
+        v-if="isVisible && currentFeature"
+        class="feature-cards"
+        :class="{ dark: isDark, light: !isDark }"
+      >
+        <div class="card-header">
+          <span
+            class="feature-badge"
+            :style="{ backgroundColor: getFeatureTypeColor(currentFeature.type) }"
+          >
+            {{ getFeatureTypeLabel(currentFeature.type) }}
+          </span>
+          <span class="feature-priority" :class="currentFeature.priority">
+            {{ currentFeature.priority === 'high' ? '重要' : currentFeature.priority === 'medium' ? '一般' : '辅助' }}
+          </span>
+        </div>
 
-      <div class="card-content">
-        <h4 class="feature-title">{{ currentFeature.description }}</h4>
+        <div class="card-content">
+          <h4 class="feature-title">{{ currentFeature.description }}</h4>
 
-        <div class="explanation">
-          <div class="explanation-item">
-            <span class="explanation-label">现象</span>
-            <span class="explanation-text">{{ currentFeature.explanation.phenomenon }}</span>
-          </div>
+          <div class="explanation">
+            <div class="explanation-item">
+              <span class="explanation-label">现象</span>
+              <span class="explanation-text">{{ currentFeature.explanation.phenomenon }}</span>
+            </div>
 
-          <div class="explanation-item">
-            <span class="explanation-label">原因</span>
-            <span class="explanation-text">{{ currentFeature.explanation.reason }}</span>
-          </div>
+            <div class="explanation-item">
+              <span class="explanation-label">原因</span>
+              <span class="explanation-text">{{ currentFeature.explanation.reason }}</span>
+            </div>
 
-          <div class="explanation-item">
-            <span class="explanation-label">意义</span>
-            <span class="explanation-text">{{ currentFeature.explanation.tradingSignificance }}</span>
-          </div>
+            <div class="explanation-item">
+              <span class="explanation-label">意义</span>
+              <span class="explanation-text">{{ currentFeature.explanation.tradingSignificance }}</span>
+            </div>
 
-          <div v-if="currentFeature.explanation.注意事项" class="explanation-item warning">
-            <span class="explanation-label">注意</span>
-            <span class="explanation-text">{{ currentFeature.explanation.注意事项 }}</span>
+            <div v-if="currentFeature.explanation.注意事项" class="explanation-item warning">
+              <span class="explanation-label">注意</span>
+              <span class="explanation-text">{{ currentFeature.explanation.注意事项 }}</span>
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  </Transition>
+    </Transition>
+
+    <!-- 特征点跳转栏 -->
+    <FeatureJumpBar
+      :features="features"
+      :current-index="currentIndex"
+      :on-jump="jumpToPosition"
+    />
+  </div>
 </template>
 
 <style scoped>
+.feature-cards-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .feature-cards {
-  padding: 16px;
+  padding: 10px;
   border-radius: 8px;
   background: rgba(33, 150, 243, 0.1);
   border: 1px solid rgba(33, 150, 243, 0.3);
@@ -137,7 +162,7 @@ function getFeatureTypeColor(type: string): string {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .feature-badge {
@@ -172,7 +197,7 @@ function getFeatureTypeColor(type: string): string {
 .card-content {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 6px;
 }
 
 .feature-title {

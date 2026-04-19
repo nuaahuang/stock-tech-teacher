@@ -263,10 +263,14 @@ export interface MACDChartColors {
   difColor: string
   /** DEA 线颜色 */
   deaColor: string
-  /** 柱状图上涨颜色 */
+  /** MACD柱零轴上方颜色 */
   histogramUpColor: string
-  /** 柱状图下跌颜色 */
+  /** MACD柱零轴下方颜色 */
   histogramDownColor: string
+  /** K线上涨颜色（收盘>开盘） */
+  klineUpColor: string
+  /** K线下跌颜色（收盘<开盘） */
+  klineDownColor: string
   /** 零轴线颜色 */
   zeroAxisColor: string
   /** 价格线颜色 */
@@ -283,8 +287,10 @@ export interface MACDChartColors {
 export const DARK_THEME_COLORS: MACDChartColors = {
   difColor: '#2962FF',
   deaColor: '#FF6D00',
-  histogramUpColor: '#26a69a',
-  histogramDownColor: '#ef5350',
+  histogramUpColor: '#ef5350',    // 红色（零轴上方）
+  histogramDownColor: '#26a69a',  // 绿色（零轴下方）
+  klineUpColor: '#ef5350',         // 红色（K线上涨）
+  klineDownColor: '#26a69a',      // 绿色（K线下跌）
   zeroAxisColor: '#666666',
   priceColor: '#2196F3',
   backgroundColor: '#1a1a2e',
@@ -296,8 +302,10 @@ export const DARK_THEME_COLORS: MACDChartColors = {
 export const LIGHT_THEME_COLORS: MACDChartColors = {
   difColor: '#2962FF',
   deaColor: '#FF6D00',
-  histogramUpColor: '#26a69a',
-  histogramDownColor: '#ef5350',
+  histogramUpColor: '#ef5350',    // 红色（零轴上方）
+  histogramDownColor: '#26a69a',  // 绿色（零轴下方）
+  klineUpColor: '#ef5350',         // 红色（K线上涨）
+  klineDownColor: '#26a69a',      // 绿色（K线下跌）
   zeroAxisColor: '#999999',
   priceColor: '#1976D2',
   backgroundColor: '#ffffff',

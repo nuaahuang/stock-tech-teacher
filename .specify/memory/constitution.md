@@ -149,8 +149,8 @@ Compliance review policy:
 | 类型 | 名称 | 值 | 使用场景 |
 |------|------|-----|----------|
 | 主色调 | Primary Blue | `#2563EB` | 按钮、选中态、标题强调 |
-| 辅助色 | Accent Red | `#EF4444` | 警示、风险提示、下跌柱 |
-| 辅助色 | Accent Green | `#10B981` | 上涨柱、成功状态、金叉标记 |
+| 辅助色 | Accent Red | `#EF5350` | 警示、风险提示、K线下跌、能量柱正值 |
+| 辅助色 | Accent Green | `#26A69A` | K线上涨、能量柱负值、成功状态、金叉标记 |
 | 背景色 | Background Dark | `#F9FAFB` | 页面主背景 |
 | 背景色 | Surface White | `#FFFFFF` | 卡片、面板、图表容器 |
 | 边框色 | Border Gray | `#E5E7EB` | 分割线、边框、输入框 |
@@ -255,19 +255,19 @@ Compliance review policy:
 
 ## 四、图表集成规范（TradingView Lightweight Charts）
 
-### 4.1 图表样式约定
+### 4.1 图表样式约定（国内A股习惯）
 
 - **K线颜色**：
-  - 上涨：绿色（Accent Green）
-  - 下跌：红色（Accent Red）
+  - 上涨（收盘价 > 开盘价）：红色（#EF5350）
+  - 下跌（收盘价 < 开盘价）：绿色（#26A69A）
 
 - **均线颜色**：
   - 快线：蓝色（Primary Blue）
   - 慢线：橙色（#F59E0B）或灰色（#6B7280）
 
-- **能量柱**：
-  - 正值：绿色（Accent Green）
-  - 负值：红色（Accent Red）
+- **能量柱（MACD柱）**：
+  - 零轴上方（MACD值 > 0）：红色（#EF5350）
+  - 零轴下方（MACD值 < 0）：绿色（#26A69A）
 
 - **网格线**：浅灰（#E5E7EB），虚线，透明度 30%
 - **坐标文字**：字体 12px，Text Secondary

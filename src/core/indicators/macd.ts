@@ -5,8 +5,8 @@
  */
 
 import type { CandlestickData, LineData, HistogramData } from '../charts/types'
-import type { Kline, MACDIndicator, MACDParams, Feature, FeatureType, FeaturePriority } from './types'
-import { DEFAULT_MACD_PARAMS } from './types'
+import type { Kline, MACDIndicator, MACDParams, Feature } from './types'
+import { FeatureType, FeaturePriority, DEFAULT_MACD_PARAMS } from './types'
 
 export interface MACDResult {
   macd: LineData[]
@@ -20,7 +20,7 @@ export interface MACDResult {
  * @param period 周期
  * @returns EMA 值数组
  */
-function calculateEMAByPrice(prices: number[], period: number): number[] {
+export function calculateEMAByPrice(prices: number[], period: number): number[] {
   if (prices.length < period) return []
 
   const multiplier = 2 / (period + 1)

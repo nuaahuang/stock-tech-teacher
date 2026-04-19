@@ -11,8 +11,8 @@ import type {
   SubIndicatorVisibility,
   MACDChartTheme,
   Feature,
-  FeatureType
 } from './types'
+import { FeatureType } from './types'
 import { DARK_THEME_COLORS, LIGHT_THEME_COLORS } from './types'
 
 export interface MACDChartOptions {

@@ -1,12 +1,20 @@
 <script setup lang="ts">
 /**
  * 播放控制面板组件
- * 提供播放/暂停、单步控制、速度调节、进度条等功能
+ * 提供播放/暂停、单步控制、速度调节、进度条、特征点跳转等功能
  */
 
 import { computed, onMounted, onUnmounted } from 'vue'
 import { useAnimationStore } from '@/stores/animation.store'
-import type { PlaybackSpeed } from '@/core/macd/types'
+import type { PlaybackSpeed, Feature } from '@/core/macd/types'
+import { FeatureType } from '@/core/macd/types'
+
+const props = withDefaults(defineProps<{
+  /** 特征点列表 */
+  features?: Feature[]
+}>(), {
+  features: () => [],
+})
 
 const animationStore = useAnimationStore()
 
@@ -22,6 +30,44 @@ const isAtEnd = computed(() => animationStore.isAtEnd)
 
 // 速度选项
 const speedOptions: PlaybackSpeed[] = [0.5, 1, 2, 5]
+
+// 特征点类型映射
+const featureTypeLabels: Record<FeatureType, string> = {
+  [FeatureType.GoldenCross]: '金叉',
+  [FeatureType.DeathCross]: '死叉',
+  [FeatureType.TopDivergence]: '顶背离',
+  [FeatureType.BottomDivergence]: '底背离',
+  [FeatureType.ZeroAxisSupport]: '零轴支撑',
+  [FeatureType.ZeroAxisResistance]: '零轴压制',
+  [FeatureType.HistogramContraction]: '柱体收缩',
+  [FeatureType.HistogramExpansion]: '柱体放大',
+  [FeatureType.DoubleGoldenCross]: '二次金叉',
+  [FeatureType.FailedGoldenCross]: '失败金叉',
+}
+
+// 特征点颜色
+const featureTypeColors: Record<FeatureType, string> = {
+  [FeatureType.GoldenCross]: '#FFD700',
+  [FeatureType.DeathCross]: '#EF4444',
+  [FeatureType.TopDivergence]: '#EF4444',
+  [FeatureType.BottomDivergence]: '#10B981',
+  [FeatureType.ZeroAxisSupport]: '#10B981',
+  [FeatureType.ZeroAxisResistance]: '#EF4444',
+  [FeatureType.HistogramContraction]: '#F59E0B',
+  [FeatureType.HistogramExpansion]: '#F59E0B',
+  [FeatureType.DoubleGoldenCross]: '#FFD700',
+  [FeatureType.FailedGoldenCross]: '#EF4444',
+}
+
+// 跳转到的特征点列表
+const jumpableFeatures = computed(() => {
+  return props.features.map(f => ({
+    ...f,
+    label: featureTypeLabels[f.type] || f.type,
+    color: featureTypeColors[f.type] || '#2196F3',
+    isCurrent: f.index === currentIndex.value,
+  }))
+})
 
 /**
  * 切换播放/暂停
@@ -70,6 +116,13 @@ function toggleLoop() {
  */
 function setSpeed(newSpeed: PlaybackSpeed) {
   animationStore.setSpeed(newSpeed)
+}
+
+/**
+ * 跳转到特征点
+ */
+function jumpToFeature(index: number) {
+  animationStore.seekTo(index)
 }
 
 /**
@@ -138,6 +191,21 @@ onUnmounted(() => {
 
 <template>
   <div class="play-control" role="toolbar" aria-label="播放控制">
+    <!-- 特征点跳转标签 -->
+    <div v-if="jumpableFeatures.length > 0" class="feature-tags">
+      <button
+        v-for="feature in jumpableFeatures"
+        :key="feature.id"
+        class="feature-tag"
+        :class="{ active: feature.isCurrent }"
+        :style="{ '--tag-color': feature.color }"
+        @click="jumpToFeature(feature.index)"
+        :title="`跳转到第 ${feature.index + 1} 帧: ${feature.label}`"
+      >
+        {{ feature.label }}
+      </button>
+    </div>
+
     <!-- 播放/暂停按钮 -->
     <button
       class="control-btn play-btn"
@@ -261,6 +329,40 @@ onUnmounted(() => {
   padding: 12px 16px;
   background: rgba(255, 255, 255, 0.05);
   border-radius: 8px;
+  flex-wrap: wrap;
+}
+
+/* 特征点标签 */
+.feature-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  width: 100%;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.feature-tag {
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  border: 1px solid var(--tag-color, #2196F3);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--tag-color, #2196F3);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.feature-tag:hover {
+  background: var(--tag-color, #2196F3);
+  color: white;
+}
+
+.feature-tag.active {
+  background: var(--tag-color, #2196F3);
+  color: white;
 }
 
 .control-btn {

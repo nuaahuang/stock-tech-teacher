@@ -11,12 +11,15 @@ import type {
   TeachingCase,
   TeachingCaseMeta,
   Feature,
+} from './types'
+import {
   FeatureType,
   FeaturePriority,
   CaseCategory,
   Difficulty,
+  DEFAULT_MACD_PARAMS,
+  WATERMARK_TEXT,
 } from './types'
-import { DEFAULT_MACD_PARAMS, WATERMARK_TEXT } from './types'
 import { calculateEMAByPrice } from '../indicators/macd'
 
 // ============================================
@@ -34,12 +37,17 @@ function randomNormal(mean: number, stdDev: number): number {
 }
 
 /**
- * 生成时间戳序列
+ * 生成时间戳序列（lightweight-charts 格式：yyyy-mm-dd，按天递增）
  */
 function generateTimeSeries(startTime: number, bars: number, intervalMinutes: number = 60): string[] {
   const times: string[] = []
   for (let i = 0; i < bars; i++) {
-    times.push(new Date(startTime + i * intervalMinutes * 60 * 1000).toISOString())
+    // 按天递增，确保唯一性
+    const date = new Date(startTime + i * 24 * 60 * 60 * 1000)
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    times.push(`${year}-${month}-${day}`)
   }
   return times
 }
@@ -157,10 +165,12 @@ function calculateMACDForKlines(
  * 特征：DIF 从下方上穿 DEA，形成金叉
  */
 export function generateGoldenCrossCase(): TeachingCase {
-  const barCount = 80
+  // K线数量要比MACD多，以MACD(12,26,9)需要至少35根K线计算
+  const klineCount = 115
+  const targetMacdCount = 80
   const klines = generateKlines(
     100, // 基础价格
-    barCount,
+    klineCount,
     0.015, // 波动率
     'up', // 上涨趋势
     0.002 // 趋势强度
@@ -168,13 +178,17 @@ export function generateGoldenCrossCase(): TeachingCase {
 
   // 确保在后期形成金叉
   // 在 60% 处开始上涨
-  const goldenCrossIndex = Math.floor(barCount * 0.6)
-  for (let i = goldenCrossIndex; i < barCount; i++) {
+  const goldenCrossIndex = Math.floor(klineCount * 0.6)
+  for (let i = goldenCrossIndex; i < klineCount; i++) {
     klines[i].close *= 1.01
     klines[i].high = klines[i].close * 1.005
   }
 
-  const macdData = calculateMACDForKlines(klines)
+  const allMacdData = calculateMACDForKlines(klines)
+  // 只取最后80条MACD数据
+  const macdData = allMacdData.slice(-targetMacdCount)
+  // 只取最后80条K线数据
+  const finalKlines = klines.slice(-targetMacdCount)
 
   // 检测实际金叉位置
   let detectedGoldenCrossIndex = goldenCrossIndex
@@ -193,7 +207,7 @@ export function generateGoldenCrossCase(): TeachingCase {
     id: 'golden-cross-main',
     type: FeatureType.GoldenCross,
     index: detectedGoldenCrossIndex,
-    time: klines[Math.min(detectedGoldenCrossIndex, klines.length - 1)].time,
+    time: finalKlines[Math.min(detectedGoldenCrossIndex, finalKlines.length - 1)].time,
     priority: FeaturePriority.High,
     description: '标准金叉',
     explanation: {
@@ -216,7 +230,7 @@ export function generateGoldenCrossCase(): TeachingCase {
     description: '本案例展示 MACD 标准金叉的形成过程。金叉发生在下跌趋势结束后，DIF 从零轴下方上穿 DEA，是较为可靠的买入信号。',
     category: CaseCategory.BasicSignal,
     difficulty: Difficulty.Beginner,
-    klines,
+    klines: finalKlines,
     macdData,
     features,
     learningPoints: [
@@ -265,10 +279,11 @@ export function generateCaseMeta(caseData: TeachingCase): TeachingCaseMeta {
  * 特征：DIF 在零轴上方形成两次金叉
  */
 export function generateDoubleCrossCase(): TeachingCase {
-  const barCount = 100
+  const klineCount = 115
+  const targetMacdCount = 80
   const klines = generateKlines(
     100,
-    barCount,
+    klineCount,
     0.012,
     'up',
     0.0015
@@ -276,20 +291,22 @@ export function generateDoubleCrossCase(): TeachingCase {
 
   // 确保形成两次金叉
   // 第一次金叉在 40% 处
-  const firstCrossIndex = Math.floor(barCount * 0.4)
+  const firstCrossIndex = Math.floor(klineCount * 0.4)
   for (let i = firstCrossIndex; i < firstCrossIndex + 15; i++) {
     klines[i].close *= 0.995
     klines[i].low = klines[i].close * 0.99
   }
 
   // 第二次金叉在 70% 处
-  const secondCrossIndex = Math.floor(barCount * 0.7)
-  for (let i = secondCrossIndex; i < barCount; i++) {
+  const secondCrossIndex = Math.floor(klineCount * 0.7)
+  for (let i = secondCrossIndex; i < klineCount; i++) {
     klines[i].close *= 1.012
     klines[i].high = klines[i].close * 1.005
   }
 
-  const macdData = calculateMACDForKlines(klines)
+  const allMacdData = calculateMACDForKlines(klines)
+  const macdData = allMacdData.slice(-targetMacdCount)
+  const finalKlines = klines.slice(-targetMacdCount)
 
   // 检测金叉位置
   let detectedFirstCross = firstCrossIndex
@@ -312,7 +329,7 @@ export function generateDoubleCrossCase(): TeachingCase {
       id: 'double-cross-1',
       type: FeatureType.GoldenCross,
       index: detectedFirstCross,
-      time: klines[Math.min(detectedFirstCross, klines.length - 1)].time,
+      time: finalKlines[Math.min(detectedFirstCross, finalKlines.length - 1)].time,
       priority: FeaturePriority.Medium,
       description: '第一次金叉',
       explanation: {
@@ -328,7 +345,7 @@ export function generateDoubleCrossCase(): TeachingCase {
       id: 'double-cross-2',
       type: FeatureType.DoubleGoldenCross,
       index: detectedSecondCross,
-      time: klines[Math.min(detectedSecondCross, klines.length - 1)].time,
+      time: finalKlines[Math.min(detectedSecondCross, finalKlines.length - 1)].time,
       priority: FeaturePriority.High,
       description: '二次金叉',
       explanation: {
@@ -350,7 +367,7 @@ export function generateDoubleCrossCase(): TeachingCase {
     description: '本案例展示 MACD 二次金叉的形成过程。第一次金叉后价格回调，DIF 回落但不破零轴，再次上攻形成二次金叉，是较强的买入信号。',
     category: CaseCategory.BasicSignal,
     difficulty: Difficulty.Elementary,
-    klines,
+    klines: finalKlines,
     macdData,
     features,
     learningPoints: [
@@ -379,10 +396,11 @@ export function generateDoubleCrossCase(): TeachingCase {
  * 特征：价格创新高但 MACD 未创新高
  */
 export function generateTopDivergenceCase(): TeachingCase {
-  const barCount = 100
+  const klineCount = 115
+  const targetMacdCount = 80
   const klines = generateKlines(
     100,
-    barCount,
+    klineCount,
     0.015,
     'up',
     0.002
@@ -390,37 +408,39 @@ export function generateTopDivergenceCase(): TeachingCase {
 
   // 构建顶背离形态
   // 上涨段（0-30%）：价格上涨，DIF 上升
-  for (let i = 0; i < barCount * 0.3; i++) {
+  for (let i = 0; i < klineCount * 0.3; i++) {
     klines[i].close *= 1.008
   }
 
   // 高位震荡（30-70%）：价格继续创新高，但 DIF 开始下降
-  const peakPrice1Index = Math.floor(barCount * 0.3)
-  const peakPrice2Index = Math.floor(barCount * 0.6)
-  for (let i = peakPrice1Index; i < barCount * 0.5; i++) {
+  const peakPrice1Index = Math.floor(klineCount * 0.3)
+  const peakPrice2Index = Math.floor(klineCount * 0.6)
+  for (let i = peakPrice1Index; i < klineCount * 0.5; i++) {
     klines[i].close *= 1.003
   }
   // 价格创出真正的高点
-  for (let i = Math.floor(barCount * 0.5); i < barCount * 0.7; i++) {
+  for (let i = Math.floor(klineCount * 0.5); i < klineCount * 0.7; i++) {
     klines[i].close *= 1.004
   }
 
   // 下跌段（70-100%）
-  for (let i = Math.floor(barCount * 0.7); i < barCount; i++) {
+  for (let i = Math.floor(klineCount * 0.7); i < klineCount; i++) {
     klines[i].close *= 0.99
   }
 
-  const macdData = calculateMACDForKlines(klines)
+  const allMacdData = calculateMACDForKlines(klines)
+  const macdData = allMacdData.slice(-targetMacdCount)
+  const finalKlines = klines.slice(-targetMacdCount)
 
   // 检测背离
-  let divergenceIndex = Math.floor(barCount * 0.6)
+  let divergenceIndex = Math.floor(klineCount * 0.6)
 
   const features: Feature[] = [
     {
       id: 'top-divergence',
       type: FeatureType.TopDivergence,
       index: divergenceIndex,
-      time: klines[Math.min(divergenceIndex, klines.length - 1)].time,
+      time: finalKlines[Math.min(divergenceIndex, finalKlines.length - 1)].time,
       priority: FeaturePriority.High,
       description: '顶背离',
       explanation: {
@@ -442,7 +462,7 @@ export function generateTopDivergenceCase(): TeachingCase {
     description: '本案例展示 MACD 顶背离的形成过程。价格持续上涨创出新高，但 MACD 指标未能同步创高，形成背离，是较强的卖出预警信号。',
     category: CaseCategory.DivergenceAnalysis,
     difficulty: Difficulty.Intermediate,
-    klines,
+    klines: finalKlines,
     macdData,
     features,
     learningPoints: [
@@ -471,10 +491,11 @@ export function generateTopDivergenceCase(): TeachingCase {
  * 特征：价格创新低但 MACD 未创新低
  */
 export function generateBottomDivergenceCase(): TeachingCase {
-  const barCount = 100
+  const klineCount = 115
+  const targetMacdCount = 80
   const klines = generateKlines(
     100,
-    barCount,
+    klineCount,
     0.015,
     'down',
     0.002
@@ -482,31 +503,33 @@ export function generateBottomDivergenceCase(): TeachingCase {
 
   // 构建底背离形态
   // 下跌段（0-40%）：价格持续下跌
-  for (let i = 0; i < barCount * 0.4; i++) {
+  for (let i = 0; i < klineCount * 0.4; i++) {
     klines[i].close *= 0.99
   }
 
   // 筑底段（40-70%）：价格震荡，但 MACD 开始回升
-  for (let i = Math.floor(barCount * 0.4); i < barCount * 0.7; i++) {
+  for (let i = Math.floor(klineCount * 0.4); i < klineCount * 0.7; i++) {
     klines[i].close *= 1.001
   }
 
   // 反弹段（70-100%）：价格回升
-  for (let i = Math.floor(barCount * 0.7); i < barCount; i++) {
+  for (let i = Math.floor(klineCount * 0.7); i < klineCount; i++) {
     klines[i].close *= 1.006
   }
 
-  const macdData = calculateMACDForKlines(klines)
+  const allMacdData = calculateMACDForKlines(klines)
+  const macdData = allMacdData.slice(-targetMacdCount)
+  const finalKlines = klines.slice(-targetMacdCount)
 
   // 检测背离位置
-  let divergenceIndex = Math.floor(barCount * 0.6)
+  let divergenceIndex = Math.floor(klineCount * 0.6)
 
   const features: Feature[] = [
     {
       id: 'bottom-divergence',
       type: FeatureType.BottomDivergence,
       index: divergenceIndex,
-      time: klines[Math.min(divergenceIndex, klines.length - 1)].time,
+      time: finalKlines[Math.min(divergenceIndex, finalKlines.length - 1)].time,
       priority: FeaturePriority.High,
       description: '底背离',
       explanation: {
@@ -528,7 +551,7 @@ export function generateBottomDivergenceCase(): TeachingCase {
     description: '本案例展示 MACD 底背离的形成过程。价格持续下跌创出新低，但 MACD 指标未能同步创新低，形成背离，是潜在的买入信号。',
     category: CaseCategory.DivergenceAnalysis,
     difficulty: Difficulty.Intermediate,
-    klines,
+    klines: finalKlines,
     macdData,
     features,
     learningPoints: [
@@ -557,41 +580,44 @@ export function generateBottomDivergenceCase(): TeachingCase {
  * 特征：MACD 在零轴附近获得支撑后反弹
  */
 export function generateZeroAxisSupportCase(): TeachingCase {
-  const barCount = 90
+  const klineCount = 115
+  const targetMacdCount = 80
   const klines = generateKlines(
     100,
-    barCount,
+    klineCount,
     0.013,
     'up',
     0.001
   )
 
   // 上涨后回调（30-60%）：DIF 回落至零轴附近
-  for (let i = Math.floor(barCount * 0.3); i < barCount * 0.55; i++) {
+  for (let i = Math.floor(klineCount * 0.3); i < klineCount * 0.55; i++) {
     klines[i].close *= 0.995
   }
 
   // 在零轴附近获得支撑（55-70%）
-  for (let i = Math.floor(barCount * 0.55); i < barCount * 0.7; i++) {
+  for (let i = Math.floor(klineCount * 0.55); i < klineCount * 0.7; i++) {
     klines[i].close *= 1.002
   }
 
   // 再次上涨（70-100%）
-  for (let i = Math.floor(barCount * 0.7); i < barCount; i++) {
+  for (let i = Math.floor(klineCount * 0.7); i < klineCount; i++) {
     klines[i].close *= 1.008
   }
 
-  const macdData = calculateMACDForKlines(klines)
+  const allMacdData = calculateMACDForKlines(klines)
+  const macdData = allMacdData.slice(-targetMacdCount)
+  const finalKlines = klines.slice(-targetMacdCount)
 
   // 找到零轴支撑位置
-  let supportIndex = Math.floor(barCount * 0.6)
+  let supportIndex = Math.floor(klineCount * 0.6)
 
   const features: Feature[] = [
     {
       id: 'zero-axis-support',
       type: FeatureType.ZeroAxisSupport,
       index: supportIndex,
-      time: klines[Math.min(supportIndex, klines.length - 1)].time,
+      time: finalKlines[Math.min(supportIndex, finalKlines.length - 1)].time,
       priority: FeaturePriority.Medium,
       description: '零轴支撑',
       explanation: {
@@ -613,7 +639,7 @@ export function generateZeroAxisSupportCase(): TeachingCase {
     description: '本案例展示 MACD 在零轴附近获得支撑的形态。价格上涨后回调，DIF 回落至零轴附近时受到支撑，表明上涨趋势未变。',
     category: CaseCategory.PatternAnalysis,
     difficulty: Difficulty.Elementary,
-    klines,
+    klines: finalKlines,
     macdData,
     features,
     learningPoints: [
@@ -642,37 +668,40 @@ export function generateZeroAxisSupportCase(): TeachingCase {
  * 特征：MACD 柱由收缩转为放大的过程
  */
 export function generateColumnAnalysisCase(): TeachingCase {
-  const barCount = 80
+  const klineCount = 115
+  const targetMacdCount = 80
   const klines = generateKlines(
     100,
-    barCount,
+    klineCount,
     0.015,
     'up',
     0.002
   )
 
   // 柱体收缩阶段（20-50%）
-  for (let i = Math.floor(barCount * 0.2); i < barCount * 0.5; i++) {
+  for (let i = Math.floor(klineCount * 0.2); i < klineCount * 0.5; i++) {
     klines[i].close *= 0.998
   }
 
   // 柱体放大阶段（50-80%）
-  for (let i = Math.floor(barCount * 0.5); i < barCount; i++) {
+  for (let i = Math.floor(klineCount * 0.5); i < klineCount; i++) {
     klines[i].close *= 1.012
   }
 
-  const macdData = calculateMACDForKlines(klines)
+  const allMacdData = calculateMACDForKlines(klines)
+  const macdData = allMacdData.slice(-targetMacdCount)
+  const finalKlines = klines.slice(-targetMacdCount)
 
   // 检测柱体变化位置
-  let contractionIndex = Math.floor(barCount * 0.4)
-  let expansionIndex = Math.floor(barCount * 0.6)
+  let contractionIndex = Math.floor(klineCount * 0.4)
+  let expansionIndex = Math.floor(klineCount * 0.6)
 
   const features: Feature[] = [
     {
       id: 'histogram-contraction',
       type: FeatureType.HistogramContraction,
       index: contractionIndex,
-      time: klines[Math.min(contractionIndex, klines.length - 1)].time,
+      time: finalKlines[Math.min(contractionIndex, finalKlines.length - 1)].time,
       priority: FeaturePriority.Low,
       description: '柱体收缩',
       explanation: {
@@ -688,7 +717,7 @@ export function generateColumnAnalysisCase(): TeachingCase {
       id: 'histogram-expansion',
       type: FeatureType.HistogramExpansion,
       index: expansionIndex,
-      time: klines[Math.min(expansionIndex, klines.length - 1)].time,
+      time: finalKlines[Math.min(expansionIndex, finalKlines.length - 1)].time,
       priority: FeaturePriority.Medium,
       description: '柱体放大',
       explanation: {
@@ -710,7 +739,7 @@ export function generateColumnAnalysisCase(): TeachingCase {
     description: '本案例展示 MACD 柱状图的分析方法。通过观察柱体的收缩和放大，可以判断市场动能的强弱变化。',
     category: CaseCategory.PatternAnalysis,
     difficulty: Difficulty.Beginner,
-    klines,
+    klines: finalKlines,
     macdData,
     features,
     learningPoints: [
@@ -739,28 +768,31 @@ export function generateColumnAnalysisCase(): TeachingCase {
  * 特征：金叉后很快死叉，形成失败金叉
  */
 export function generateFailedCrossCase(): TeachingCase {
-  const barCount = 80
+  const klineCount = 115
+  const targetMacdCount = 80
   const klines = generateKlines(
     100,
-    barCount,
+    klineCount,
     0.014,
     'sideways',
     0
   )
 
   // 金叉形成（40% 处）
-  const goldenCrossIndex = Math.floor(barCount * 0.4)
+  const goldenCrossIndex = Math.floor(klineCount * 0.4)
   for (let i = goldenCrossIndex; i < goldenCrossIndex + 8; i++) {
     klines[i].close *= 1.005
   }
 
   // 很快死叉（50% 处）
-  const deathCrossIndex = Math.floor(barCount * 0.5)
-  for (let i = deathCrossIndex; i < barCount; i++) {
+  const deathCrossIndex = Math.floor(klineCount * 0.5)
+  for (let i = deathCrossIndex; i < klineCount; i++) {
     klines[i].close *= 0.992
   }
 
-  const macdData = calculateMACDForKlines(klines)
+  const allMacdData = calculateMACDForKlines(klines)
+  const macdData = allMacdData.slice(-targetMacdCount)
+  const finalKlines = klines.slice(-targetMacdCount)
 
   // 检测失败金叉
   let detectedGoldenCross = goldenCrossIndex
@@ -789,7 +821,7 @@ export function generateFailedCrossCase(): TeachingCase {
       id: 'failed-cross-golden',
       type: FeatureType.GoldenCross,
       index: detectedGoldenCross,
-      time: klines[Math.min(detectedGoldenCross, klines.length - 1)].time,
+      time: finalKlines[Math.min(detectedGoldenCross, finalKlines.length - 1)].time,
       priority: FeaturePriority.Medium,
       description: '金叉（后续失败）',
       explanation: {
@@ -805,7 +837,7 @@ export function generateFailedCrossCase(): TeachingCase {
       id: 'failed-cross-death',
       type: FeatureType.FailedGoldenCross,
       index: detectedDeathCross,
-      time: klines[Math.min(detectedDeathCross, klines.length - 1)].time,
+      time: finalKlines[Math.min(detectedDeathCross, finalKlines.length - 1)].time,
       priority: FeaturePriority.High,
       description: '失败金叉',
       explanation: {
@@ -827,7 +859,7 @@ export function generateFailedCrossCase(): TeachingCase {
     description: '本案例展示 MACD 失败金叉的形成过程。金叉形成后，由于多方力量不足，价格很快回落导致死叉，是重要的止损参考。',
     category: CaseCategory.BasicSignal,
     difficulty: Difficulty.Elementary,
-    klines,
+    klines: finalKlines,
     macdData,
     features,
     learningPoints: [

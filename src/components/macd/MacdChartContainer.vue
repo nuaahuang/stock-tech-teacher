@@ -4,12 +4,13 @@
  * 整合 K 线图表、MACD 指标图表和特征说明卡片
  */
 
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { useMacdStore } from '@/stores/macd.store'
 import { useCaseStore } from '@/stores/case.store'
 import { useAnimationStore } from '@/stores/animation.store'
 import MacdChart from '@/components/charts/MacdChart.vue'
-import FeatureCards from './FeatureCards.vue'
+import FeatureJumpBar from './FeatureJumpBar.vue'
+import type { Feature } from '@/core/macd/types'
 
 const macdStore = useMacdStore()
 const caseStore = useCaseStore()
@@ -18,44 +19,41 @@ const animationStore = useAnimationStore()
 // Refs
 const chartRef = ref<InstanceType<typeof MacdChart> | null>(null)
 
+// Props
+const props = defineProps<{
+  features: Feature[]
+}>()
+
+// 跳转到指定位置
+function jumpToPosition(index: number) {
+  chartRef.value?.scrollToPosition(index)
+}
+
+// 暴露方法
+defineExpose({
+  jumpToPosition,
+})
+
 // 计算属性
 const klineData = computed(() => caseStore.currentKlines)
 const difData = computed(() => macdStore.difData)
 const deaData = computed(() => macdStore.deaData)
 const histogramData = computed(() => macdStore.histogramData)
-const features = computed(() => caseStore.currentFeatures)
+const features = computed(() => props.features)
 const currentIndex = computed(() => animationStore.currentIndex)
+const isPlaying = computed(() => animationStore.isPlaying)
 const isDark = computed(() => macdStore.theme === 'dark')
 const visibility = computed(() => macdStore.visibility)
 const showWatermark = computed(() => macdStore.showWatermark)
 
-// 当前播放位置的 K 线数据（用于动画）
-const currentKlineData = computed(() => {
-  if (klineData.value.length === 0) return []
-  return klineData.value.slice(0, currentIndex.value + 1)
-})
-
-// 当前播放位置的 MACD 数据
-const currentMacdData = computed(() => {
-  if (difData.value.length === 0) return { dif: [], dea: [], histogram: [] }
-  return {
-    dif: difData.value.slice(0, currentIndex.value + 1),
-    dea: deaData.value.slice(0, currentIndex.value + 1),
-    histogram: histogramData.value.slice(0, currentIndex.value + 1),
-  }
-})
+// 默认显示全部数据，播放时通过 currentIndex 控制播放头位置
+const chartKlineData = computed(() => klineData.value)
+const chartDifData = computed(() => difData.value)
+const chartDeaData = computed(() => deaData.value)
+const chartHistogramData = computed(() => histogramData.value)
 
 // 主题
 const theme = computed(() => macdStore.theme)
-
-// 监听特征点变化，在关键点暂停
-watch(() => currentIndex.value, (newIndex) => {
-  // 检查是否到达特征点
-  const feature = features.value.find(f => f.index === newIndex)
-  if (feature?.autoPause && animationStore.isPlaying) {
-    animationStore.pauseAtFeature(feature)
-  }
-})
 </script>
 
 <template>
@@ -64,15 +62,16 @@ watch(() => currentIndex.value, (newIndex) => {
     <div class="chart-area">
       <MacdChart
         ref="chartRef"
-        :kline-data="currentKlineData"
-        :dif-data="currentMacdData.dif"
-        :dea-data="currentMacdData.dea"
-        :histogram-data="currentMacdData.histogram"
+        :kline-data="chartKlineData"
+        :dif-data="chartDifData"
+        :dea-data="chartDeaData"
+        :histogram-data="chartHistogramData"
         :features="features"
         :theme="theme"
         :visibility="visibility"
         :show-watermark="showWatermark"
         :current-index="currentIndex"
+        :is-playing="isPlaying"
         :kline-height="300"
         :macd-height="150"
         class="macd-chart"
@@ -81,18 +80,11 @@ watch(() => currentIndex.value, (newIndex) => {
 
     <!-- 特征说明卡片区 -->
     <div class="feature-cards-area">
-      <FeatureCards
+      <FeatureJumpBar
         :features="features"
         :current-index="currentIndex"
-        :theme="theme"
+        :on-jump="jumpToPosition"
       />
-    </div>
-
-    <!-- 播放进度指示 -->
-    <div class="play-progress">
-      <span class="progress-text">
-        {{ currentIndex + 1 }} / {{ klineData.length }}
-      </span>
     </div>
   </div>
 </template>
@@ -101,9 +93,9 @@ watch(() => currentIndex.value, (newIndex) => {
 .macd-chart-container {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  padding: 16px;
-  gap: 16px;
+  flex: 1;
+  padding: 8px;
+  gap: 8px;
 }
 
 .macd-chart-container.dark {
@@ -116,7 +108,7 @@ watch(() => currentIndex.value, (newIndex) => {
 
 .chart-area {
   flex: 1;
-  min-height: 0;
+  min-height: 200px;
   border-radius: 8px;
   overflow: hidden;
 }
@@ -128,19 +120,6 @@ watch(() => currentIndex.value, (newIndex) => {
 
 .feature-cards-area {
   flex-shrink: 0;
-  min-height: 100px;
-}
-
-.play-progress {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 8px;
-}
-
-.progress-text {
-  font-size: 12px;
-  opacity: 0.6;
-  font-family: monospace;
+  min-height: 40px;
 }
 </style>
