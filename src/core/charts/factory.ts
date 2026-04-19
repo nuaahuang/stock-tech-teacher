@@ -11,21 +11,21 @@ export function createChartInstance(
     width: config.width,
     height: config.height,
     layout: {
-      background: { color: config.theme === 'dark' ? '#1a1a2e' : '#ffffff' },
-      textColor: config.theme === 'dark' ? '#e0e0e0' : '#333333',
+      background: { color: '#FFFFFF' },
+      textColor: '#44474E',
     },
     grid: {
-      vertLines: { color: 'rgba(255, 255, 255, 0.1)' },
-      horzLines: { color: 'rgba(255, 255, 255, 0.1)' },
+      vertLines: { color: 'rgba(227, 229, 232, 0.3)' },
+      horzLines: { color: 'rgba(227, 229, 232, 0.3)' },
     },
     crosshair: {
       mode: 1,
     },
     rightPriceScale: {
-      borderColor: 'rgba(255, 255, 255, 0.2)',
+      borderColor: 'rgba(195, 197, 216, 0.2)',
     },
     timeScale: {
-      borderColor: 'rgba(255, 255, 255, 0.2)',
+      borderColor: 'rgba(195, 197, 216, 0.2)',
       timeVisible: true,
       secondsVisible: false,
     },

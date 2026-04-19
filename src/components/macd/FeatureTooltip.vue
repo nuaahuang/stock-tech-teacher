@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 特征点悬浮信息卡片组件
- * 显示特征点的详细信息
+ * 设计规范: 分析工坊 v2.0 — 玻璃拟态 (85% opacity + 24px backdrop-blur)
  */
 
 import { computed } from 'vue'
@@ -38,20 +38,20 @@ const featureTypeLabels: Record<FeatureType, string> = {
 }
 
 const featureTypeColors: Record<FeatureType, string> = {
-  [FeatureType.GoldenCross]: '#e3b341',
-  [FeatureType.DeathCross]: '#f85149',
-  [FeatureType.TopDivergence]: '#f85149',
-  [FeatureType.BottomDivergence]: '#3fb950',
-  [FeatureType.ZeroAxisSupport]: '#3fb950',
-  [FeatureType.ZeroAxisResistance]: '#f85149',
-  [FeatureType.HistogramContraction]: '#d29922',
-  [FeatureType.HistogramExpansion]: '#d29922',
-  [FeatureType.HistogramExpansionAboveZero]: '#3fb950',
-  [FeatureType.HistogramContractionAboveZero]: '#f0883e',
-  [FeatureType.HistogramExpansionBelowZero]: '#f85149',
-  [FeatureType.HistogramContractionBelowZero]: '#58a6ff',
-  [FeatureType.DoubleGoldenCross]: '#e3b341',
-  [FeatureType.FailedGoldenCross]: '#f85149',
+  [FeatureType.GoldenCross]: '#E65100',
+  [FeatureType.DeathCross]: '#9E3500',
+  [FeatureType.TopDivergence]: '#9E3500',
+  [FeatureType.BottomDivergence]: '#2E7D32',
+  [FeatureType.ZeroAxisSupport]: '#2E7D32',
+  [FeatureType.ZeroAxisResistance]: '#9E3500',
+  [FeatureType.HistogramContraction]: '#E65100',
+  [FeatureType.HistogramExpansion]: '#E65100',
+  [FeatureType.HistogramExpansionAboveZero]: '#2E7D32',
+  [FeatureType.HistogramContractionAboveZero]: '#E65100',
+  [FeatureType.HistogramExpansionBelowZero]: '#9E3500',
+  [FeatureType.HistogramContractionBelowZero]: '#0049DB',
+  [FeatureType.DoubleGoldenCross]: '#E65100',
+  [FeatureType.FailedGoldenCross]: '#9E3500',
 }
 
 const priorityLabels: Record<FeaturePriority, string> = {
@@ -66,8 +66,8 @@ const featureLabel = computed(() => {
 })
 
 const featureColor = computed(() => {
-  if (!props.feature) return '#58a6ff'
-  return featureTypeColors[props.feature.type] || '#58a6ff'
+  if (!props.feature) return '#0049DB'
+  return featureTypeColors[props.feature.type] || '#0049DB'
 })
 
 const priorityLabel = computed(() => {
@@ -133,17 +133,28 @@ const tooltipStyle = computed(() => {
 </template>
 
 <style scoped>
+/* 玻璃拟态: surface_container_lowest 85% + 24px backdrop-blur */
 .feature-tooltip {
+  --surface-container-lowest: #FFFFFF;
+  --primary: #0049DB;
+  --on-surface: #191C1E;
+  --on-surface-variant: #44474E;
+  --outline-variant: #C3C5D8;
+
   position: fixed;
   z-index: 1000;
   width: 280px;
   padding: 12px;
   border-radius: 8px;
-  background: #1c2128;
-  border: 1px solid rgba(48, 54, 61, 0.8);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+  background: color-mix(in srgb, var(--surface-container-lowest) 85%, transparent);
+  /* 幽灵边框: 20% outline_variant */
+  border: 1px solid color-mix(in srgb, var(--outline-variant) 20%, transparent);
+  /* 环境阴影: on_surface 6%, blur 32px, spread -4px */
+  box-shadow: 0 8px 32px -4px rgba(25, 28, 30, 0.06);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
   pointer-events: none;
-  color: #c9d1d9;
+  color: var(--on-surface);
 }
 
 .tooltip-header {
@@ -158,28 +169,30 @@ const tooltipStyle = computed(() => {
   font-size: 11px;
   font-weight: 600;
   color: var(--tip-color);
-  background: color-mix(in srgb, var(--tip-color) 12%, transparent);
+  background: color-mix(in srgb, var(--tip-color) 8%, transparent);
   border-radius: 4px;
+  font-family: 'Inter', sans-serif;
 }
 
 .feature-priority {
   font-size: 10px;
   padding: 1px 6px;
-  border-radius: 3px;
+  border-radius: 4px;
   font-weight: 500;
+  font-family: 'Inter', sans-serif;
 }
 
-.feature-priority.high { background: rgba(248, 81, 73, 0.12); color: #f85149; }
-.feature-priority.medium { background: rgba(210, 153, 34, 0.12); color: #d29922; }
-.feature-priority.low { background: rgba(139, 148, 158, 0.12); color: #8b949e; }
+.feature-priority.high { background: color-mix(in srgb, #9E3500 8%, transparent); color: #9E3500; }
+.feature-priority.medium { background: color-mix(in srgb, #E65100 8%, transparent); color: #E65100; }
+.feature-priority.low { background: color-mix(in srgb, var(--on-surface-variant) 8%, transparent); color: var(--on-surface-variant); }
 
 .feature-title {
   font-size: 13px;
   font-weight: 600;
   margin: 0 0 8px;
-  color: #e6edf3;
+  color: var(--on-surface);
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(48, 54, 61, 0.5);
+  font-family: 'Inter', sans-serif;
 }
 
 .tooltip-body {
@@ -200,34 +213,35 @@ const tooltipStyle = computed(() => {
   color: var(--tip-color);
   font-size: 10px;
   flex-shrink: 0;
+  font-family: 'Inter', sans-serif;
 }
 
 .info-val {
   line-height: 1.4;
-  color: #c9d1d9;
+  color: var(--on-surface);
+  font-family: 'Inter', sans-serif;
 }
 
-.info-row.warn .info-key { color: #d29922; }
-.info-row.warn .info-val { color: #d29922; font-style: italic; }
+.info-row.warn .info-key { color: #E65100; }
+.info-row.warn .info-val { color: #E65100; font-style: italic; }
 
 .info-row.detect {
   padding: 4px 8px;
-  background: rgba(88, 166, 255, 0.06);
+  background: color-mix(in srgb, var(--primary) 4%, transparent);
   border-radius: 4px;
 }
-.info-row.detect .info-key { color: #58a6ff; font-size: 10px; }
+.info-row.detect .info-key { color: var(--primary); font-size: 10px; }
 .info-row.detect .info-val { font-size: 11px; opacity: 0.85; }
 
 .tooltip-footer {
   margin-top: 8px;
   padding-top: 6px;
-  border-top: 1px solid rgba(48, 54, 61, 0.4);
 }
 
 .frame-index {
   font-size: 10px;
-  font-family: 'SF Mono', 'Cascadia Code', monospace;
-  color: #6e7681;
+  font-family: 'JetBrains Mono', 'SF Mono', monospace;
+  color: var(--on-surface-variant);
 }
 
 /* 动画 */

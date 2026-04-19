@@ -3,16 +3,17 @@
   stroke-width: 1.5;
 }
 
+/* 分析工坊 v2.0: 移除紫色系, 使用专业蓝+暖橙 */
 .indicator-ma5 {
-  stroke: #e91e63;
+  stroke: #2962FF;
 }
 
 .indicator-ma10 {
-  stroke: #9c27b0;
+  stroke: #FF6D00;
 }
 
 .indicator-ma20 {
-  stroke: #673ab7;
+  stroke: #6B7280;
 }
 
 .indicator-macd {
@@ -20,34 +21,38 @@
 }
 
 .indicator-macd-line {
-  stroke: #2196f3;
+  stroke: #2962FF;
 }
 
 .indicator-signal-line {
-  stroke: #ff9800;
+  stroke: #FF6D00;
 }
 
 .indicator-histogram-positive {
-  fill: #26a69a;
+  fill: #ef5350;
 }
 
 .indicator-histogram-negative {
-  fill: #ef5350;
+  fill: #26a69a;
 }
 
 .indicator-tooltip {
   position: absolute;
   padding: 8px 12px;
-  background: rgba(0, 0, 0, 0.8);
-  border-radius: 4px;
+  /* 玻璃拟态: surface_container_lowest 85% + blur */
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(24px);
+  border-radius: 8px;
   font-size: 12px;
-  color: #e0e0e0;
+  color: #191C1E;
   pointer-events: none;
   z-index: 100;
+  box-shadow: 0 8px 24px -4px rgba(25, 28, 30, 0.06);
 }
 
 .indicator-label {
   font-size: 10px;
   text-transform: uppercase;
+  letter-spacing: 0.05em;
   opacity: 0.7;
 }

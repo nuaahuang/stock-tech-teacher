@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 特征说明卡片组件
- * 在关键点自动弹出特征说明
+ * 设计规范: 分析工坊 v2.0 — 无线条铁律, 左色条, 环境阴影
  */
 
 import { computed } from 'vue'
@@ -51,22 +51,22 @@ function getFeatureTypeLabel(type: string): string {
 
 function getFeatureTypeColor(type: string): string {
   const colors: Record<string, string> = {
-    golden_cross: '#e3b341',
-    double_golden_cross: '#e3b341',
-    death_cross: '#f85149',
-    failed_golden_cross: '#f85149',
-    top_divergence: '#f85149',
-    bottom_divergence: '#3fb950',
-    zero_axis_support: '#3fb950',
-    zero_axis_resistance: '#f85149',
-    histogram_contraction: '#d29922',
-    histogram_expansion: '#d29922',
-    histogram_expansion_above_zero: '#3fb950',
-    histogram_contraction_above_zero: '#f0883e',
-    histogram_expansion_below_zero: '#f85149',
-    histogram_contraction_below_zero: '#58a6ff',
+    golden_cross: '#E65100',
+    double_golden_cross: '#E65100',
+    death_cross: '#9E3500',
+    failed_golden_cross: '#9E3500',
+    top_divergence: '#9E3500',
+    bottom_divergence: '#2E7D32',
+    zero_axis_support: '#2E7D32',
+    zero_axis_resistance: '#9E3500',
+    histogram_contraction: '#E65100',
+    histogram_expansion: '#E65100',
+    histogram_expansion_above_zero: '#2E7D32',
+    histogram_contraction_above_zero: '#E65100',
+    histogram_expansion_below_zero: '#9E3500',
+    histogram_contraction_below_zero: '#0049DB',
   }
-  return colors[type] || '#8b949e'
+  return colors[type] || '#44474E'
 }
 </script>
 
@@ -126,15 +126,24 @@ function getFeatureTypeColor(type: string): string {
 
 <style scoped>
 .feature-cards-wrapper {
+  --surface-container-lowest: #FFFFFF;
+  --surface-container-low: #F2F4F7;
+  --primary: #0049DB;
+  --on-surface: #191C1E;
+  --on-surface-variant: #44474E;
+  --outline-variant: #C3C5D8;
+
   display: flex;
   flex-direction: column;
   gap: 0;
 }
 
 .feature-card {
-  padding: 10px 14px;
-  background: color-mix(in srgb, var(--card-color) 5%, #161b22);
-  border-left: 3px solid var(--card-color);
+  padding: 10px 20px;
+  background: color-mix(in srgb, var(--card-color) 3%, var(--surface-container-lowest));
+  border-left: 3px solid color-mix(in srgb, var(--card-color) 60%, transparent);
+  /* 环境阴影: on_surface 6%, blur 32px, spread -4px */
+  box-shadow: 0 4px 16px rgba(25, 28, 30, 0.04);
 }
 
 .card-header {
@@ -146,29 +155,32 @@ function getFeatureTypeColor(type: string): string {
 
 .feature-badge {
   padding: 2px 10px;
-  border-radius: 4px;
+  border-radius: 6px;
   font-size: 11px;
   font-weight: 600;
   color: var(--card-color);
-  background: color-mix(in srgb, var(--card-color) 12%, transparent);
+  background: color-mix(in srgb, var(--card-color) 8%, transparent);
+  font-family: 'Inter', sans-serif;
 }
 
 .feature-priority {
   font-size: 10px;
   padding: 1px 6px;
-  border-radius: 3px;
+  border-radius: 4px;
   font-weight: 500;
+  font-family: 'Inter', sans-serif;
 }
 
-.feature-priority.high { background: rgba(248, 81, 73, 0.12); color: #f85149; }
-.feature-priority.medium { background: rgba(210, 153, 34, 0.12); color: #d29922; }
-.feature-priority.low { background: rgba(139, 148, 158, 0.12); color: #8b949e; }
+.feature-priority.high { background: color-mix(in srgb, #9E3500 8%, transparent); color: #9E3500; }
+.feature-priority.medium { background: color-mix(in srgb, #E65100 8%, transparent); color: #E65100; }
+.feature-priority.low { background: color-mix(in srgb, var(--on-surface-variant) 8%, transparent); color: var(--on-surface-variant); }
 
 .feature-title {
   margin: 0 0 8px;
   font-size: 14px;
   font-weight: 600;
-  color: #e6edf3;
+  color: var(--on-surface);
+  font-family: 'Inter', sans-serif;
 }
 
 .explanations {
@@ -189,22 +201,24 @@ function getFeatureTypeColor(type: string): string {
   color: var(--card-color);
   flex-shrink: 0;
   font-size: 11px;
+  font-family: 'Inter', sans-serif;
 }
 
 .expl-val {
-  color: #c9d1d9;
+  color: var(--on-surface);
   line-height: 1.45;
+  font-family: 'Inter', sans-serif;
 }
 
-.expl-row.warn .expl-key { color: #d29922; }
-.expl-row.warn .expl-val { color: #d29922; font-style: italic; }
+.expl-row.warn .expl-key { color: #E65100; }
+.expl-row.warn .expl-val { color: #E65100; font-style: italic; }
 
 .expl-row.detect {
   padding: 4px 8px;
-  background: rgba(88, 166, 255, 0.06);
+  background: color-mix(in srgb, var(--primary) 4%, transparent);
   border-radius: 4px;
 }
-.expl-row.detect .expl-key { color: #58a6ff; font-size: 10px; }
+.expl-row.detect .expl-key { color: var(--primary); font-size: 10px; }
 .expl-row.detect .expl-val { font-size: 11px; opacity: 0.85; }
 
 /* 过渡动画 */

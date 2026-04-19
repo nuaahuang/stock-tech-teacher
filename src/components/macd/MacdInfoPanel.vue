@@ -1,16 +1,29 @@
 <script setup lang="ts">
 /**
  * MACD 左侧信息面板组件
- * 显示指标定义、参数控制、子指标开关和核心要点
+ * 设计规范: 分析工坊 v2.0 — 无线条铁律, 表面层级嵌套, 全大写标签
  */
 
 import { computed } from 'vue'
 import { useMacdStore } from '@/stores/macd.store'
 import { useCaseStore } from '@/stores/case.store'
 import SubIndicatorToggle from './SubIndicatorToggle.vue'
+import type { Feature } from '@/core/macd/types'
 
 const macdStore = useMacdStore()
 const caseStore = useCaseStore()
+
+const props = withDefaults(defineProps<{
+  features?: Feature[]
+  currentIndex?: number
+}>(), {
+  features: () => [],
+  currentIndex: -1,
+})
+
+const emit = defineEmits<{
+  clearHighlight: []
+}>()
 
 const currentCase = computed(() => caseStore.currentCase)
 const learningPoints = computed(() => currentCase.value?.learningPoints ?? [])
@@ -28,12 +41,12 @@ function getDifficultyLabel(difficulty: string): string {
 
 function getDifficultyColor(difficulty: string): string {
   const colors: Record<string, string> = {
-    beginner: '#3fb950',
-    elementary: '#58a6ff',
-    intermediate: '#d29922',
-    advanced: '#f85149',
+    beginner: '#86C28A',
+    elementary: '#7BA3D4',
+    intermediate: '#E8A87C',
+    advanced: '#D4857A',
   }
-  return colors[difficulty] || '#8b949e'
+  return colors[difficulty] || '#44474E'
 }
 </script>
 
@@ -53,9 +66,9 @@ function getDifficultyColor(difficulty: string): string {
       </div>
     </div>
 
-    <!-- 指标定义区 -->
-    <section class="section">
-      <h3 class="section-title">指标定义</h3>
+    <!-- 指标定义区: 卡片化 -->
+    <section class="section card">
+      <h3 class="section-title">指标</h3>
       <div class="definitions">
         <div class="def-row">
           <span class="def-key dif">DIF</span>
@@ -72,34 +85,34 @@ function getDifficultyColor(difficulty: string): string {
       </div>
     </section>
 
-    <!-- 参数控制区 -->
-    <section class="section">
-      <h3 class="section-title">参数设置</h3>
+    <!-- 参数控制区: 卡片化 -->
+    <section class="section card">
+      <h3 class="section-title">参数</h3>
       <div class="params">
         <div class="param-card">
           <span class="param-val">{{ macdStore.params.fastPeriod }}</span>
-          <span class="param-name">快线</span>
+          <span class="param-name">FAST</span>
         </div>
         <div class="param-card">
           <span class="param-val">{{ macdStore.params.slowPeriod }}</span>
-          <span class="param-name">慢线</span>
+          <span class="param-name">SLOW</span>
         </div>
         <div class="param-card">
           <span class="param-val">{{ macdStore.params.signalPeriod }}</span>
-          <span class="param-name">信号</span>
+          <span class="param-name">SIGNAL</span>
         </div>
       </div>
     </section>
 
-    <!-- 子指标开关区 -->
-    <section class="section">
-      <h3 class="section-title">显示控制</h3>
+    <!-- 子指标开关区: 卡片化 -->
+    <section class="section card">
+      <h3 class="section-title">显示</h3>
       <SubIndicatorToggle />
     </section>
 
-    <!-- 核心要点区 -->
-    <section class="section">
-      <h3 class="section-title">学习要点</h3>
+    <!-- 核心要点区: 卡片化 -->
+    <section class="section card">
+      <h3 class="section-title">要点</h3>
       <ul class="points">
         <li v-for="(point, index) in learningPoints" :key="index" class="point-item">
           <span class="point-num">{{ index + 1 }}</span>
@@ -108,9 +121,9 @@ function getDifficultyColor(difficulty: string): string {
       </ul>
     </section>
 
-    <!-- 教学提示区 -->
-    <section v-if="teachingTips.length > 0" class="section">
-      <h3 class="section-title">教学提示</h3>
+    <!-- 教学提示区: 卡片化 -->
+    <section v-if="teachingTips.length > 0" class="section card">
+      <h3 class="section-title">提示</h3>
       <ul class="tips">
         <li v-for="(tip, index) in teachingTips" :key="index" class="tip-item">
           <span class="tip-text">{{ tip }}</span>
@@ -130,42 +143,58 @@ function getDifficultyColor(difficulty: string): string {
 </template>
 
 <style scoped>
+/* 分析工坊 v2.0 令牌 */
 .info-panel {
-  padding: 20px 16px;
+  --surface: #F7F9FC;
+  --surface-container-low: #F2F4F7;
+  --surface-container-lowest: #FFFFFF;
+  --surface-container-high: #E6E8EB;
+  --surface-container-highest: #D1D3D6;
+  --primary: #0049DB;
+  --primary-container: #2962FF;
+  --on-surface: #191C1E;
+  --on-surface-variant: #44474E;
+  --outline-variant: #C3C5D8;
+
+  padding: 16px;
   height: 100%;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  color: #c9d1d9;
+  color: var(--on-surface);
+  background: var(--surface-container-lowest);
+  border-radius: 8px;
 }
 
 .info-panel::-webkit-scrollbar {
   width: 3px;
 }
 .info-panel::-webkit-scrollbar-thumb {
-  background: rgba(88, 166, 255, 0.15);
+  background: var(--outline-variant);
+  opacity: 0.2;
   border-radius: 3px;
 }
 
 /* 案例标题区 */
 .case-header {
-  padding-bottom: 14px;
-  border-bottom: 1px solid rgba(48, 54, 61, 0.6);
+  padding-bottom: 16px;
 }
 
 .case-title {
   font-size: 17px;
-  font-weight: 600;
-  margin: 0 0 3px 0;
-  color: #e6edf3;
-  letter-spacing: -0.01em;
+  font-weight: 700;
+  margin: 0 0 4px 0;
+  color: var(--on-surface);
+  letter-spacing: -0.02em;
+  font-family: 'Inter', sans-serif;
 }
 
 .case-subtitle {
   font-size: 12px;
-  color: #8b949e;
-  margin: 0 0 10px 0;
+  color: var(--on-surface-variant);
+  margin: 0 0 8px 0;
+  font-family: 'Inter', sans-serif;
 }
 
 .case-badges {
@@ -180,24 +209,29 @@ function getDifficultyColor(difficulty: string): string {
   font-weight: 600;
   color: var(--badge-color);
   background: color-mix(in srgb, var(--badge-color) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--badge-color) 25%, transparent);
 }
 
-/* 通用区域 */
+/* 通用区域: 无边框卡片 */
 .section {
-  padding: 0;
+  padding: 14px;
+  background: var(--surface-container-lowest);
+  border-radius: 10px;
+  border: none;
+  box-shadow: 0 1px 3px rgba(25, 28, 30, 0.04);
 }
 
+/* 全大写标签 */
 .section-title {
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  margin: 0 0 10px 0;
-  color: #8b949e;
+  margin: 0 0 12px 0;
+  color: var(--on-surface-variant);
+  font-family: 'Inter', sans-serif;
 }
 
-/* 指标定义 */
+/* 指标定义: 内嵌在卡片中 */
 .definitions {
   display: flex;
   flex-direction: column;
@@ -208,40 +242,40 @@ function getDifficultyColor(difficulty: string): string {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 10px;
-  background: rgba(22, 27, 34, 0.8);
+  padding: 7px 10px;
+  background: var(--surface-container-low);
   border-radius: 6px;
-  border: 1px solid rgba(48, 54, 61, 0.4);
 }
 
 .def-key {
   font-size: 11px;
   font-weight: 700;
-  min-width: 40px;
+  min-width: 44px;
   text-align: center;
   padding: 2px 0;
-  border-radius: 3px;
+  border-radius: 4px;
+  font-family: 'Inter', sans-serif;
 }
 
 .def-key.dif {
-  color: #58a6ff;
-  background: rgba(88, 166, 255, 0.1);
+  color: var(--primary-container);
+  background: color-mix(in srgb, var(--primary-container) 8%, transparent);
 }
 
 .def-key.dea {
-  color: #f0883e;
-  background: rgba(240, 136, 62, 0.1);
+  color: #E65100;
+  background: color-mix(in srgb, #E65100 8%, transparent);
 }
 
 .def-key.macd {
-  color: #3fb950;
-  background: rgba(63, 185, 80, 0.1);
+  color: #2E7D32;
+  background: color-mix(in srgb, #2E7D32 8%, transparent);
 }
 
 .def-formula {
   font-size: 12px;
-  font-family: 'SF Mono', 'Cascadia Code', monospace;
-  color: #8b949e;
+  font-family: 'JetBrains Mono', 'SF Mono', monospace;
+  color: var(--on-surface-variant);
 }
 
 /* 参数控制 */
@@ -257,23 +291,25 @@ function getDifficultyColor(difficulty: string): string {
   align-items: center;
   gap: 2px;
   padding: 10px 8px;
-  background: rgba(22, 27, 34, 0.8);
-  border: 1px solid rgba(48, 54, 61, 0.4);
-  border-radius: 8px;
+  background: var(--surface-container-low);
+  border-radius: 6px;
 }
 
 .param-val {
-  font-size: 20px;
-  font-weight: 700;
-  color: #58a6ff;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--primary);
   font-variant-numeric: tabular-nums;
+  font-family: 'Inter', sans-serif;
+  letter-spacing: -0.02em;
 }
 
 .param-name {
   font-size: 10px;
-  color: #8b949e;
+  color: var(--on-surface-variant);
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  font-family: 'Inter', sans-serif;
 }
 
 /* 学习要点 */
@@ -283,57 +319,60 @@ function getDifficultyColor(difficulty: string): string {
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .point-item {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
 }
 
 .point-num {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 4px;
-  background: rgba(88, 166, 255, 0.12);
-  color: #58a6ff;
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  color: var(--primary);
   font-size: 10px;
   font-weight: 700;
   flex-shrink: 0;
   margin-top: 1px;
+  font-family: 'Inter', sans-serif;
 }
 
 .point-text {
   font-size: 12px;
   line-height: 1.5;
-  color: #c9d1d9;
+  color: var(--on-surface);
+  font-family: 'Inter', sans-serif;
 }
 
-/* 教学提示 */
+/* 教学提示: 卡片内嵌样式 */
 .tips {
   list-style: none;
   padding: 0;
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
 }
 
 .tip-item {
-  padding: 6px 10px;
-  background: rgba(210, 153, 34, 0.06);
-  border-left: 2px solid rgba(210, 153, 34, 0.4);
+  padding: 8px 12px;
+  background: var(--surface-container-low);
+  border-left: 2px solid #E8A87C;
   border-radius: 0 6px 6px 0;
 }
 
 .tip-text {
   font-size: 12px;
   line-height: 1.5;
-  color: #d29922;
+  color: #8B6D4A;
+  font-family: 'Inter', sans-serif;
 }
 
 /* 风险提示 */
@@ -341,18 +380,19 @@ function getDifficultyColor(difficulty: string): string {
   margin-top: auto;
   display: flex;
   gap: 10px;
-  padding: 10px 12px;
-  background: rgba(248, 81, 73, 0.06);
-  border: 1px solid rgba(248, 81, 73, 0.15);
+  padding: 12px 14px;
+  background: var(--surface-container-lowest);
   border-radius: 8px;
+  border: none;
+  box-shadow: 0 1px 3px rgba(25, 28, 30, 0.04);
 }
 
 .risk-icon {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: rgba(248, 81, 73, 0.2);
-  color: #f85149;
+  background: color-mix(in srgb, #9E3500 12%, transparent);
+  color: #9E3500;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -364,14 +404,16 @@ function getDifficultyColor(difficulty: string): string {
 .risk-title {
   font-size: 12px;
   font-weight: 600;
-  color: #f85149;
+  color: #9E3500;
   margin: 0;
+  font-family: 'Inter', sans-serif;
 }
 
 .risk-desc {
   font-size: 11px;
-  color: #8b949e;
+  color: var(--on-surface-variant);
   margin: 3px 0 0 0;
   line-height: 1.4;
+  font-family: 'Inter', sans-serif;
 }
 </style>

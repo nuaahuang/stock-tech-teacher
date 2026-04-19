@@ -72,6 +72,22 @@ const chartContainer = ref<HTMLElement | null>(null)
 const klineContainer = ref<HTMLElement | null>(null)
 const macdContainer = ref<HTMLElement | null>(null)
 
+// 动态高度计算
+const actualKlineHeight = ref(props.klineHeight)
+const actualMacdHeight = ref(props.macdHeight)
+
+function computeHeights() {
+  if (props.klineHeight > 0 && props.macdHeight > 0) {
+    actualKlineHeight.value = props.klineHeight
+    actualMacdHeight.value = props.macdHeight
+  } else if (chartContainer.value) {
+    // 自适应模式：K线占 62%, MACD占 38%
+    const totalHeight = chartContainer.value.clientHeight
+    actualKlineHeight.value = Math.floor(totalHeight * 0.62)
+    actualMacdHeight.value = totalHeight - actualKlineHeight.value
+  }
+}
+
 // 标注线条实例
 const markerLines: Map<string, any> = new Map()
 
@@ -114,29 +130,32 @@ const visibility = computed<SubIndicatorVisibility>(() => {
 function initCharts() {
   if (!klineContainer.value || !macdContainer.value) return
 
+  // 先计算高度
+  computeHeights()
+
   performance.mark('macd-chart-init-start')
 
   // 创建 K 线图表
   klineChart = createChart(klineContainer.value, {
     width: klineContainer.value.clientWidth,
-    height: props.klineHeight,
+    height: actualKlineHeight.value,
     layout: {
       background: { color: colors.value.backgroundColor },
       textColor: colors.value.textColor,
       attributionLogo: false,
     },
     grid: {
-      vertLines: { color: 'rgba(255, 255, 255, 0.05)' },
-      horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
+      vertLines: { color: 'rgba(227, 229, 232, 0.12)' },
+      horzLines: { color: 'rgba(227, 229, 232, 0.12)' },
     },
     crosshair: {
       mode: 1,
     },
     rightPriceScale: {
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: 'rgba(195, 197, 216, 0.1)',
     },
     timeScale: {
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: 'rgba(195, 197, 216, 0.1)',
       timeVisible: true,
       secondsVisible: false,
       rightOffset: -1000, // 较大的偏移让数据从左侧开始
@@ -155,7 +174,7 @@ function initCharts() {
 
   // 播放头垂直线（初始隐藏）
   playheadSeries = klineChart.addLineSeries({
-    color: '#2196F3',  // 蓝色线
+    color: '#2962FF',  // 专业蓝
     lineWidth: 1,
     lineStyle: 0,
     visible: false,
@@ -176,21 +195,21 @@ function initCharts() {
   // 创建 MACD 图表
   macdChart = createChart(macdContainer.value, {
     width: macdContainer.value.clientWidth,
-    height: props.macdHeight,
+    height: actualMacdHeight.value,
     layout: {
       background: { color: colors.value.backgroundColor },
       textColor: colors.value.textColor,
       attributionLogo: false,
     },
     grid: {
-      vertLines: { color: 'rgba(255, 255, 255, 0.05)' },
-      horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
+      vertLines: { color: 'rgba(227, 229, 232, 0.12)' },
+      horzLines: { color: 'rgba(227, 229, 232, 0.12)' },
     },
     rightPriceScale: {
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: 'rgba(195, 197, 216, 0.1)',
     },
     timeScale: {
-      borderColor: 'rgba(255, 255, 255, 0.1)',
+      borderColor: 'rgba(195, 197, 216, 0.1)',
       timeVisible: true,
       secondsVisible: false,
       visible: false,
@@ -224,7 +243,7 @@ function initCharts() {
   if (visibility.value.zeroAxis) {
     zeroAxisPriceLine = histogramSeries.createPriceLine({
       price: 0,
-      color: '#888888',
+      color: '#C3C5D8',
       lineWidth: 1,
       lineStyle: 2, // 虚线
       axisLabelVisible: false,
@@ -234,7 +253,7 @@ function initCharts() {
 
   // 价格线（K线图上收盘价的连接线）
   priceLineSeries = klineChart.addLineSeries({
-    color: '#2196F3',
+    color: '#2962FF',
     lineWidth: 1,
     lineStyle: 0,
     visible: visibility.value.priceLabel,
@@ -412,9 +431,9 @@ function getFeatureColor(type: FeatureType): string {
     case FeatureType.ZeroAxisResistance:
       return '#F44336'
     case FeatureType.HistogramContraction:
-      return '#9C27B0'
+      return '#5C6BC0'
     case FeatureType.HistogramExpansion:
-      return '#00BCD4'
+      return '#00897B'
     case FeatureType.HistogramExpansionAboveZero:
       return '#4CAF50'
     case FeatureType.HistogramContractionAboveZero:
@@ -422,9 +441,9 @@ function getFeatureColor(type: FeatureType): string {
     case FeatureType.HistogramExpansionBelowZero:
       return '#F44336'
     case FeatureType.HistogramContractionBelowZero:
-      return '#2196F3'
+      return '#2962FF'
     default:
-      return '#888888'
+      return '#9CA3AF'
   }
 }
 
@@ -437,14 +456,58 @@ function getFeatureShape(type: FeatureType): 'circle' | 'arrowUp' | 'arrowDown' 
     case FeatureType.DoubleGoldenCross:
     case FeatureType.BottomDivergence:
     case FeatureType.ZeroAxisSupport:
+    case FeatureType.HistogramExpansion:
+    case FeatureType.HistogramExpansionAboveZero:
+    case FeatureType.HistogramExpansionBelowZero:
+    case FeatureType.HistogramContractionBelowZero:
       return 'arrowUp'
     case FeatureType.DeathCross:
     case FeatureType.FailedGoldenCross:
     case FeatureType.TopDivergence:
     case FeatureType.ZeroAxisResistance:
+    case FeatureType.HistogramContraction:
+    case FeatureType.HistogramContractionAboveZero:
       return 'arrowDown'
     default:
       return 'circle'
+  }
+}
+
+/**
+ * 获取特征点标签
+ */
+function getFeatureLabel(type: FeatureType): string {
+  switch (type) {
+    case FeatureType.GoldenCross:
+      return '金叉'
+    case FeatureType.DeathCross:
+      return '死叉'
+    case FeatureType.DoubleGoldenCross:
+      return '二次金叉'
+    case FeatureType.FailedGoldenCross:
+      return '失败金叉'
+    case FeatureType.TopDivergence:
+      return '顶背离'
+    case FeatureType.BottomDivergence:
+      return '底背离'
+    case FeatureType.ZeroAxisSupport:
+      return '零轴支撑'
+    case FeatureType.ZeroAxisResistance:
+      return '零轴阻力'
+    case FeatureType.HistogramContraction:
+      return '柱体收缩'
+    case FeatureType.HistogramExpansion:
+      return '柱体放大'
+    case FeatureType.HistogramExpansionAboveZero:
+      return '上方柱体放大'
+    case FeatureType.HistogramContractionAboveZero:
+      return '上方柱体收缩'
+    case FeatureType.HistogramExpansionBelowZero:
+      return '下方柱体放大'
+    case FeatureType.HistogramContractionBelowZero:
+      return '下方柱体收缩'
+    default:
+      return '特征'
   }
 }
 
@@ -494,16 +557,33 @@ function highlightFeatureAtIndex(currentKlineIndex: number, features: Feature[])
 }
 
 /**
+ * 特征点类型对应的颜色
+ */
+const featureTypeColors: Record<FeatureType, string> = {
+  [FeatureType.GoldenCross]: '#FFD700',
+  [FeatureType.DeathCross]: '#FF4444',
+  [FeatureType.DoubleGoldenCross]: '#FFD700',
+  [FeatureType.FailedGoldenCross]: '#FFA000',
+  [FeatureType.TopDivergence]: '#FF5722',
+  [FeatureType.BottomDivergence]: '#4CAF50',
+  [FeatureType.ZeroAxisSupport]: '#4CAF50',
+  [FeatureType.ZeroAxisResistance]: '#FF4444',
+  [FeatureType.HistogramContraction]: '#F59E0B',
+  [FeatureType.HistogramExpansion]: '#F59E0B',
+  [FeatureType.HistogramExpansionAboveZero]: '#4CAF50',
+  [FeatureType.HistogramContractionAboveZero]: '#FF9800',
+  [FeatureType.HistogramExpansionBelowZero]: '#F44336',
+  [FeatureType.HistogramContractionBelowZero]: '#2196F3',
+}
+
+/**
  * 更新特征点标记
+ * 注意：标记只在点击高亮时显示，这里只保存特征数据
  */
 function updateFeatures(features: Feature[]) {
-  if (!klineSeries || !macdChart) return
-
-  // 清除现有标记
+  // 清除现有标记（标记只在高亮时显示）
   clearAllMarkers()
-
-  // 特征点标记现在通过高亮线显示，无需额外标记
-  // 特征点信息通过 FeatureTooltip 显示
+  // 不自动显示标记，只有点击标签时才通过 highlightFeature 显示
 }
 
 /**
@@ -518,11 +598,13 @@ function addWatermark() {
  * 调整图表大小
  */
 function resizeCharts() {
+  // 先重新计算高度
+  computeHeights()
   if (klineChart && klineContainer.value) {
-    klineChart.resize(klineContainer.value.clientWidth, props.klineHeight)
+    klineChart.resize(klineContainer.value.clientWidth, actualKlineHeight.value)
   }
   if (macdChart && macdContainer.value) {
-    macdChart.resize(macdContainer.value.clientWidth, props.macdHeight)
+    macdChart.resize(macdContainer.value.clientWidth, actualMacdHeight.value)
   }
 }
 
@@ -539,7 +621,7 @@ function updateVisibility(v: SubIndicatorVisibility) {
   if (v.zeroAxis && !zeroAxisPriceLine && histogramSeries) {
     zeroAxisPriceLine = histogramSeries.createPriceLine({
       price: 0,
-      color: '#888888',
+      color: '#C3C5D8',
       lineWidth: 1,
       lineStyle: 2,
       axisLabelVisible: false,
@@ -786,7 +868,7 @@ const featureTypeHighlightColors: Record<string, string> = {
   [FeatureType.HistogramExpansionAboveZero]: '#4CAF50',
   [FeatureType.HistogramContractionAboveZero]: '#FF9800',
   [FeatureType.HistogramExpansionBelowZero]: '#F44336',
-  [FeatureType.HistogramContractionBelowZero]: '#2196F3',
+  [FeatureType.HistogramContractionBelowZero]: '#2962FF',
   [FeatureType.DoubleGoldenCross]: '#FFD700',
   [FeatureType.FailedGoldenCross]: '#EF4444',
 }
@@ -905,14 +987,14 @@ defineExpose({
     <div
       ref="klineContainer"
       class="kline-chart"
-      :style="{ height: `${klineHeight}px` }"
+      :style="{ height: `${actualKlineHeight}px` }"
     />
 
     <!-- MACD 指标图表区域 -->
     <div
       ref="macdContainer"
       class="macd-chart"
-      :style="{ height: `${macdHeight}px` }"
+      :style="{ height: `${actualMacdHeight}px` }"
     />
 
     <!-- 水印 -->
@@ -926,6 +1008,7 @@ defineExpose({
 .macd-chart-container {
   position: relative;
   width: 100%;
+  height: 100%;
   background: v-bind('colors.backgroundColor');
   border-radius: 8px;
   overflow: hidden;
@@ -942,7 +1025,7 @@ defineExpose({
 
 .watermark {
   position: absolute;
-  bottom: calc(v-bind('macdHeight') + 10px + 8px);
+  bottom: calc(v-bind('macdHeight') + 16px);
   right: 12px;
   font-size: 12px;
   color: v-bind('colors.watermarkColor');
@@ -994,7 +1077,7 @@ defineExpose({
 
 .feature-badge.histogram_contraction {
   background: rgba(156, 39, 176, 0.3);
-  border: 1px solid #9C27B0;
+  border: 1px solid rgba(92, 107, 192, 0.4);
 }
 
 .feature-badge.histogram_expansion {
@@ -1018,8 +1101,8 @@ defineExpose({
 }
 
 .feature-badge.histogram_contraction_below_zero {
-  background: rgba(33, 150, 243, 0.3);
-  border: 1px solid #2196F3;
+  background: rgba(41, 98, 255, 0.15);
+  border: 1px solid rgba(41, 98, 255, 0.4);
 }
 
 /* 当前高亮的特征点 */
@@ -1073,7 +1156,7 @@ defineExpose({
   top: 0;
   bottom: 0;
   width: 2px;
-  background: linear-gradient(to bottom, #2196F3, rgba(33, 150, 243, 0.3));
+  background: linear-gradient(to bottom, #2962FF, rgba(41, 98, 255, 0.3));
   pointer-events: none;
   z-index: 20;
   transition: left 0.1s ease;
@@ -1086,9 +1169,9 @@ defineExpose({
   left: -4px;
   width: 10px;
   height: 10px;
-  background: #2196F3;
+  background: linear-gradient(135deg, #0049DB, #2962FF);
   border-radius: 50%;
-  box-shadow: 0 0 8px rgba(33, 150, 243, 0.8);
+  box-shadow: 0 0 8px rgba(0, 73, 219, 0.5);
 }
 
 /* 隐藏 TradingView logo */

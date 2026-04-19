@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 播放控制面板组件
- * 提供播放/暂停、单步控制、速度调节、进度条、特征点跳转等功能
+ * 设计规范: 分析工坊 v2.0 — 渐变CTA, 幽灵边框, 全大写标签
  */
 
 import { computed, onMounted, onUnmounted } from 'vue'
@@ -46,27 +46,27 @@ const featureTypeLabels: Record<FeatureType, string> = {
 }
 
 const featureTypeColors: Record<FeatureType, string> = {
-  [FeatureType.GoldenCross]: '#e3b341',
-  [FeatureType.DeathCross]: '#f85149',
-  [FeatureType.TopDivergence]: '#f85149',
-  [FeatureType.BottomDivergence]: '#3fb950',
-  [FeatureType.ZeroAxisSupport]: '#3fb950',
-  [FeatureType.ZeroAxisResistance]: '#f85149',
-  [FeatureType.HistogramContraction]: '#d29922',
-  [FeatureType.HistogramExpansion]: '#d29922',
-  [FeatureType.HistogramExpansionAboveZero]: '#3fb950',
-  [FeatureType.HistogramContractionAboveZero]: '#f0883e',
-  [FeatureType.HistogramExpansionBelowZero]: '#f85149',
-  [FeatureType.HistogramContractionBelowZero]: '#58a6ff',
-  [FeatureType.DoubleGoldenCross]: '#e3b341',
-  [FeatureType.FailedGoldenCross]: '#f85149',
+  [FeatureType.GoldenCross]: '#E65100',
+  [FeatureType.DeathCross]: '#9E3500',
+  [FeatureType.TopDivergence]: '#9E3500',
+  [FeatureType.BottomDivergence]: '#2E7D32',
+  [FeatureType.ZeroAxisSupport]: '#2E7D32',
+  [FeatureType.ZeroAxisResistance]: '#9E3500',
+  [FeatureType.HistogramContraction]: '#E65100',
+  [FeatureType.HistogramExpansion]: '#E65100',
+  [FeatureType.HistogramExpansionAboveZero]: '#2E7D32',
+  [FeatureType.HistogramContractionAboveZero]: '#E65100',
+  [FeatureType.HistogramExpansionBelowZero]: '#9E3500',
+  [FeatureType.HistogramContractionBelowZero]: '#0049DB',
+  [FeatureType.DoubleGoldenCross]: '#E65100',
+  [FeatureType.FailedGoldenCross]: '#9E3500',
 }
 
 const jumpableFeatures = computed(() => {
   return props.features.map(f => ({
     ...f,
     label: featureTypeLabels[f.type] || f.type,
-    color: featureTypeColors[f.type] || '#58a6ff',
+    color: featureTypeColors[f.type] || '#0049DB',
     isCurrent: f.index === currentIndex.value,
   }))
 })
@@ -123,7 +123,7 @@ onUnmounted(() => { window.removeEventListener('keydown', handleKeydown) })
 
     <!-- 主控制区 -->
     <div class="controls-row">
-      <!-- 播放按钮 -->
+      <!-- 播放按钮: 渐变CTA -->
       <button class="ctrl-btn play-btn" :class="{ playing: isPlaying }" @click="togglePlayPause" :aria-label="isPlaying ? '暂停' : '播放'">
         <svg v-if="!isPlaying" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
         <svg v-else viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" /></svg>
@@ -150,7 +150,7 @@ onUnmounted(() => { window.removeEventListener('keydown', handleKeydown) })
       <!-- 进度文本 -->
       <span class="progress-text">{{ currentIndex + 1 }} / {{ totalBars }}</span>
 
-      <!-- 速度选择 -->
+      <!-- 速度选择: chip 样式 -->
       <div class="speed-group">
         <button
           v-for="s in speedOptions"
@@ -181,42 +181,54 @@ onUnmounted(() => { window.removeEventListener('keydown', handleKeydown) })
 
 <style scoped>
 .play-control {
+  --surface-container-low: #F2F4F7;
+  --surface-container-lowest: #FFFFFF;
+  --surface-container-high: #E6E8EB;
+  --surface-container-highest: #D1D3D6;
+  --primary: #0049DB;
+  --primary-container: #2962FF;
+  --on-primary: #FFFFFF;
+  --on-surface: #191C1E;
+  --on-surface-variant: #44474E;
+  --outline-variant: #C3C5D8;
+
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 10px 14px;
-  background: #161b22;
-  border-top: 1px solid rgba(48, 54, 61, 0.6);
+  padding: 10px 20px;
+  background: var(--surface-container-low);
+  /* 无线条铁律: 无border-top */
 }
 
-/* 特征点标签 */
+/* 特征点标签: 全大写标签 */
 .feature-tags {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(48, 54, 61, 0.4);
 }
 
 .feature-tag {
   padding: 3px 10px;
   font-size: 11px;
   font-weight: 500;
-  border: 1px solid color-mix(in srgb, var(--tag-color) 40%, transparent);
+  /* 幽灵边框: 20% outline_variant */
+  border: 1px solid color-mix(in srgb, var(--outline-variant) 20%, var(--tag-color));
   border-radius: 10px;
-  background: color-mix(in srgb, var(--tag-color) 8%, transparent);
+  background: color-mix(in srgb, var(--tag-color) 6%, transparent);
   color: var(--tag-color);
   cursor: pointer;
   transition: all 0.15s;
+  font-family: 'Inter', sans-serif;
 }
 
 .feature-tag:hover {
-  background: color-mix(in srgb, var(--tag-color) 20%, transparent);
+  background: color-mix(in srgb, var(--tag-color) 15%, transparent);
 }
 
 .feature-tag.active {
   background: var(--tag-color);
-  color: #0d1117;
+  color: var(--on-primary);
   border-color: var(--tag-color);
   font-weight: 600;
 }
@@ -228,6 +240,7 @@ onUnmounted(() => { window.removeEventListener('keydown', handleKeydown) })
   gap: 6px;
 }
 
+/* 按钮基类: surface_container_high fill */
 .ctrl-btn {
   display: flex;
   align-items: center;
@@ -235,16 +248,16 @@ onUnmounted(() => { window.removeEventListener('keydown', handleKeydown) })
   width: 32px;
   height: 32px;
   border: none;
-  border-radius: 6px;
-  background: rgba(48, 54, 61, 0.4);
-  color: #c9d1d9;
+  border-radius: 8px;
+  background: var(--surface-container-high);
+  color: var(--on-surface);
   cursor: pointer;
   transition: all 0.15s;
   flex-shrink: 0;
 }
 
 .ctrl-btn:hover:not(:disabled) {
-  background: rgba(48, 54, 61, 0.7);
+  background: var(--surface-container-highest);
 }
 
 .ctrl-btn:disabled {
@@ -254,7 +267,7 @@ onUnmounted(() => { window.removeEventListener('keydown', handleKeydown) })
 
 .ctrl-btn:focus {
   outline: none;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.4);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 40%, transparent);
 }
 
 .ctrl-btn svg {
@@ -263,29 +276,30 @@ onUnmounted(() => { window.removeEventListener('keydown', handleKeydown) })
 }
 
 .ctrl-btn.active {
-  background: rgba(88, 166, 255, 0.2);
-  color: #58a6ff;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
 }
 
-/* 播放按钮 */
+/* 播放按钮: 渐变CTA */
 .play-btn {
   width: 36px;
   height: 36px;
-  background: #238636;
-  color: white;
+  background: linear-gradient(135deg, var(--primary), var(--primary-container));
+  color: var(--on-primary);
   border-radius: 8px;
 }
 
 .play-btn:hover {
-  background: #2ea043;
+  opacity: 0.9;
+  box-shadow: 0 4px 16px rgba(0, 73, 219, 0.25);
 }
 
 .play-btn.playing {
-  background: #d29922;
+  background: linear-gradient(135deg, #E65100, #FF6D00);
 }
 
 .play-btn.playing:hover {
-  background: #e3b341;
+  box-shadow: 0 4px 16px rgba(230, 81, 0, 0.25);
 }
 
 /* 进度条 */
@@ -302,7 +316,7 @@ onUnmounted(() => { window.removeEventListener('keydown', handleKeydown) })
   position: relative;
   width: 100%;
   height: 4px;
-  background: rgba(48, 54, 61, 0.6);
+  background: var(--surface-container-highest);
   border-radius: 2px;
 }
 
@@ -311,7 +325,7 @@ onUnmounted(() => { window.removeEventListener('keydown', handleKeydown) })
   top: 0;
   left: 0;
   height: 100%;
-  background: #58a6ff;
+  background: linear-gradient(90deg, var(--primary), var(--primary-container));
   border-radius: 2px;
   transition: width 0.1s;
 }
@@ -321,12 +335,12 @@ onUnmounted(() => { window.removeEventListener('keydown', handleKeydown) })
   top: 50%;
   width: 12px;
   height: 12px;
-  background: #58a6ff;
-  border: 2px solid #0d1117;
+  background: var(--primary-container);
+  border: 2px solid var(--surface-container-lowest);
   border-radius: 50%;
   transform: translate(-50%, -50%);
   transition: left 0.1s;
-  box-shadow: 0 0 4px rgba(88, 166, 255, 0.5);
+  box-shadow: 0 0 8px rgba(0, 73, 219, 0.3);
 }
 
 .progress-container:hover .progress-thumb {
@@ -335,42 +349,45 @@ onUnmounted(() => { window.removeEventListener('keydown', handleKeydown) })
 
 .progress-text {
   font-size: 11px;
-  font-family: 'SF Mono', 'Cascadia Code', monospace;
-  color: #8b949e;
+  font-family: 'JetBrains Mono', 'SF Mono', monospace;
+  color: var(--on-surface-variant);
   min-width: 50px;
   text-align: center;
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
 
-/* 速度选择 */
+/* 速度选择: chip 样式 */
 .speed-group {
   display: flex;
   gap: 2px;
-  background: rgba(48, 54, 61, 0.3);
-  border-radius: 6px;
+  background: var(--surface-container-high);
+  border-radius: 8px;
   padding: 2px;
 }
 
 .speed-btn {
   padding: 3px 7px;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
-  color: #8b949e;
+  color: var(--on-surface-variant);
   font-size: 10px;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.15s;
+  font-family: 'Inter', sans-serif;
 }
 
 .speed-btn:hover {
-  color: #c9d1d9;
+  color: var(--on-surface);
 }
 
 .speed-btn.active {
-  background: rgba(88, 166, 255, 0.2);
-  color: #58a6ff;
+  background: var(--surface-container-lowest);
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
 }
 
 /* 响应式 */

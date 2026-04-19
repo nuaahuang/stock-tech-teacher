@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 特征点跳转标签栏组件
- * 提供特征点标签按钮，点击可跳转到对应位置
+ * 设计规范: 分析工坊 v2.0 — chip 样式, 幽灵边框, 全大写标签
  */
 
 import { computed } from 'vue'
@@ -11,14 +11,14 @@ import type { Feature } from '@/core/macd/types'
 const props = withDefaults(defineProps<{
   features?: Feature[]
   currentIndex?: number
-  highlightIndex?: number | null
-  onJump?: (index: number) => void
+  highlightedType?: string | null
+  onJump?: (type: string, index: number) => void
   onClearHighlight?: () => void
   onMouseEnter?: (feature: Feature, event: MouseEvent) => void
 }>(), {
   features: () => [],
   currentIndex: -1,
-  highlightIndex: null,
+  highlightedType: null,
   onJump: () => {},
   onClearHighlight: () => {},
   onMouseEnter: () => {},
@@ -42,20 +42,20 @@ const featureTypeLabels: Record<FeatureType, string> = {
 }
 
 const featureTypeColors: Record<FeatureType, string> = {
-  [FeatureType.GoldenCross]: '#e3b341',
-  [FeatureType.DeathCross]: '#f85149',
-  [FeatureType.TopDivergence]: '#f85149',
-  [FeatureType.BottomDivergence]: '#3fb950',
-  [FeatureType.ZeroAxisSupport]: '#3fb950',
-  [FeatureType.ZeroAxisResistance]: '#f85149',
-  [FeatureType.HistogramContraction]: '#d29922',
-  [FeatureType.HistogramExpansion]: '#d29922',
-  [FeatureType.HistogramExpansionAboveZero]: '#3fb950',
-  [FeatureType.HistogramContractionAboveZero]: '#f0883e',
-  [FeatureType.HistogramExpansionBelowZero]: '#f85149',
-  [FeatureType.HistogramContractionBelowZero]: '#58a6ff',
-  [FeatureType.DoubleGoldenCross]: '#e3b341',
-  [FeatureType.FailedGoldenCross]: '#f85149',
+  [FeatureType.GoldenCross]: '#E65100',
+  [FeatureType.DeathCross]: '#9E3500',
+  [FeatureType.TopDivergence]: '#9E3500',
+  [FeatureType.BottomDivergence]: '#2E7D32',
+  [FeatureType.ZeroAxisSupport]: '#2E7D32',
+  [FeatureType.ZeroAxisResistance]: '#9E3500',
+  [FeatureType.HistogramContraction]: '#E65100',
+  [FeatureType.HistogramExpansion]: '#E65100',
+  [FeatureType.HistogramExpansionAboveZero]: '#2E7D32',
+  [FeatureType.HistogramContractionAboveZero]: '#E65100',
+  [FeatureType.HistogramExpansionBelowZero]: '#9E3500',
+  [FeatureType.HistogramContractionBelowZero]: '#0049DB',
+  [FeatureType.DoubleGoldenCross]: '#E65100',
+  [FeatureType.FailedGoldenCross]: '#9E3500',
 }
 
 interface GroupedFeature {
@@ -75,7 +75,7 @@ const jumpableFeatures = computed<GroupedFeature[]>(() => {
       grouped.set(f.type, {
         type: f.type,
         label: featureTypeLabels[f.type] || f.type,
-        color: featureTypeColors[f.type] || '#58a6ff',
+        color: featureTypeColors[f.type] || '#0049DB',
         count: 0,
         firstIndex: f.index,
         allIndices: [],
@@ -85,18 +85,20 @@ const jumpableFeatures = computed<GroupedFeature[]>(() => {
     const group = grouped.get(f.type)!
     group.count++
     group.allIndices.push(f.index)
-    if (props.highlightIndex !== null && props.highlightIndex !== undefined && group.allIndices.includes(props.highlightIndex)) {
-      group.isHighlighted = true
-    }
   }
-  return Array.from(grouped.values())
+  // 判断高亮状态
+  const features = Array.from(grouped.values())
+  features.forEach(group => {
+    group.isHighlighted = group.type === props.highlightedType
+  })
+  return features
 })
 
 function jumpToFeature(group: GroupedFeature) {
   if (group.isHighlighted) {
     props.onClearHighlight()
   } else {
-    props.onJump(group.firstIndex)
+    props.onJump(group.type, group.firstIndex)
   }
 }
 
@@ -108,7 +110,6 @@ function handleMouseEnter(group: GroupedFeature, event: MouseEvent) {
 
 <template>
   <div v-if="jumpableFeatures.length > 0" class="feature-jump-bar">
-    <span class="bar-label">特征</span>
     <div class="feature-tags">
       <button
         v-for="group in jumpableFeatures"
@@ -128,20 +129,17 @@ function handleMouseEnter(group: GroupedFeature, event: MouseEvent) {
 
 <style scoped>
 .feature-jump-bar {
+  --surface-container-low: #F2F4F7;
+  --surface-container-lowest: #FFFFFF;
+  --primary: #0049DB;
+  --on-primary: #FFFFFF;
+  --on-surface-variant: #44474E;
+  --outline-variant: #C3C5D8;
+
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
-  background: rgba(22, 27, 34, 0.6);
-}
-
-.bar-label {
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #6e7681;
-  flex-shrink: 0;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .feature-tags {
@@ -154,21 +152,23 @@ function handleMouseEnter(group: GroupedFeature, event: MouseEvent) {
   padding: 3px 10px;
   font-size: 11px;
   font-weight: 500;
-  border: 1px solid color-mix(in srgb, var(--tag-color) 35%, transparent);
+  /* 幽灵边框: 20% outline_variant 混合 tag_color */
+  border: 1px solid color-mix(in srgb, var(--outline-variant) 20%, var(--tag-color));
   border-radius: 10px;
   background: color-mix(in srgb, var(--tag-color) 6%, transparent);
   color: var(--tag-color);
   cursor: pointer;
   transition: all 0.15s;
+  font-family: 'Inter', sans-serif;
 }
 
 .feature-tag:hover {
-  background: color-mix(in srgb, var(--tag-color) 18%, transparent);
+  background: color-mix(in srgb, var(--tag-color) 15%, transparent);
 }
 
 .feature-tag.active {
   background: var(--tag-color);
-  color: #0d1117;
+  color: var(--on-primary);
   border-color: var(--tag-color);
   font-weight: 600;
 }

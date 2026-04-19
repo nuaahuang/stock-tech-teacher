@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 案例库组件
- * 展示和浏览所有教学案例
+ * 设计规范: 分析工坊 v2.0 — surface层级嵌套, 无线条铁律, 幽灵边框
  */
 
 import { computed } from 'vue'
@@ -59,12 +59,12 @@ function getDifficultyLabel(d: Difficulty): string {
 
 function getDifficultyColor(d: Difficulty): string {
   const colors: Record<string, string> = {
-    [DifficultyEnum.Beginner]: '#3fb950',
-    [DifficultyEnum.Elementary]: '#58a6ff',
-    [DifficultyEnum.Intermediate]: '#d29922',
-    [DifficultyEnum.Advanced]: '#f85149',
+    [DifficultyEnum.Beginner]: '#86C28A',
+    [DifficultyEnum.Elementary]: '#7BA3D4',
+    [DifficultyEnum.Intermediate]: '#E8A87C',
+    [DifficultyEnum.Advanced]: '#D4857A',
   }
-  return colors[d] || '#8b949e'
+  return colors[d] || '#44474E'
 }
 
 function getCategoryLabel(c: CaseCategory): string {
@@ -83,29 +83,32 @@ function handleDifficultyChange(difficulty: Difficulty | null) { emit('changeDif
 
 <template>
   <div class="case-library">
-    <!-- 筛选栏 -->
-    <div class="filter-bar">
-      <div class="filter-group">
-        <button
-          v-for="opt in categoryOptions"
-          :key="opt.label"
-          class="filter-chip"
-          :class="{ active: category === opt.value }"
-          @click="handleCategoryChange(opt.value)"
-        >
-          {{ opt.label }}
-        </button>
-      </div>
-      <div class="filter-group">
-        <button
-          v-for="opt in difficultyOptions"
-          :key="opt.label"
-          class="filter-chip"
-          :class="{ active: difficulty === opt.value }"
-          @click="handleDifficultyChange(opt.value)"
-        >
-          {{ opt.label }}
-        </button>
+    <!-- 标题 + 筛选栏 -->
+    <div class="library-header">
+      <h3 class="library-title">案例库</h3>
+      <div class="filter-bar">
+        <div class="filter-group">
+          <button
+            v-for="opt in categoryOptions"
+            :key="opt.label"
+            class="filter-chip"
+            :class="{ active: category === opt.value }"
+            @click="handleCategoryChange(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+        <div class="filter-group">
+          <button
+            v-for="opt in difficultyOptions"
+            :key="opt.label"
+            class="filter-chip"
+            :class="{ active: difficulty === opt.value }"
+            @click="handleDifficultyChange(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
       </div>
     </div>
 
@@ -149,23 +152,50 @@ function handleDifficultyChange(difficulty: Difficulty | null) { emit('changeDif
 
 <style scoped>
 .case-library {
+  --surface: #F7F9FC;
+  --surface-container-low: #F2F4F7;
+  --surface-container-lowest: #FFFFFF;
+  --surface-container-high: #E6E8EB;
+  --surface-container-highest: #D1D3D6;
+  --primary: #0049DB;
+  --primary-container: #2962FF;
+  --on-primary: #FFFFFF;
+  --on-surface: #191C1E;
+  --on-surface-variant: #44474E;
+  --outline-variant: #C3C5D8;
+
   display: flex;
   flex-direction: column;
-  padding: 12px 14px;
+  padding: 12px 16px;
 }
 
-/* 筛选栏 */
+/* 标题区 */
+.library-header {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+}
+
+.library-title {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin: 0 0 10px 0;
+  color: var(--on-surface-variant);
+  font-family: 'Inter', sans-serif;
+}
+
+/* 筛选栏: chip 样式 */
 .filter-bar {
   display: flex;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .filter-group {
   display: flex;
-  gap: 4px;
-  background: rgba(22, 27, 34, 0.6);
+  gap: 6px;
+  background: var(--surface-container-high);
   padding: 3px;
   border-radius: 8px;
 }
@@ -177,64 +207,54 @@ function handleDifficultyChange(difficulty: Difficulty | null) { emit('changeDif
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: #8b949e;
+  color: var(--on-surface-variant);
   cursor: pointer;
   transition: all 0.15s;
+  font-family: 'Inter', sans-serif;
 }
 
 .filter-chip:hover {
-  color: #c9d1d9;
+  color: var(--on-surface);
 }
 
 .filter-chip.active {
-  background: rgba(88, 166, 255, 0.15);
-  color: #58a6ff;
+  background: var(--surface-container-lowest);
+  color: var(--primary);
   font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
 }
 
-/* 案例列表 */
+/* 案例列表: 垂直布局, 支持多行 */
 .case-list {
   display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding-bottom: 4px;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 
-.case-list::-webkit-scrollbar {
-  height: 4px;
-}
-.case-list::-webkit-scrollbar-track {
-  background: transparent;
-}
-.case-list::-webkit-scrollbar-thumb {
-  background: rgba(48, 54, 61, 0.6);
-  border-radius: 2px;
-}
-
-/* 案例卡片 */
+/* 案例卡片: 无边框, 微阴影 */
 .case-card {
   display: flex;
   flex-direction: column;
-  min-width: 200px;
-  max-width: 220px;
-  padding: 12px;
-  border-radius: 8px;
-  background: #0d1117;
-  border: 1px solid rgba(48, 54, 61, 0.6);
+  min-width: 160px;
+  flex: 1 1 calc(25% - 14px);
+  max-width: calc(25% - 11px);
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--surface-container-lowest);
+  border: none;
+  box-shadow: 0 1px 3px rgba(25, 28, 30, 0.04);
   cursor: pointer;
-  transition: all 0.15s;
-  flex-shrink: 0;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .case-card:hover {
-  border-color: rgba(88, 166, 255, 0.3);
-  background: rgba(13, 17, 23, 0.9);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(25, 28, 30, 0.08);
 }
 
 .case-card.active {
-  border-color: #58a6ff;
-  background: rgba(88, 166, 255, 0.06);
-  box-shadow: 0 0 0 1px rgba(88, 166, 255, 0.2);
+  background: color-mix(in srgb, var(--primary) 4%, var(--surface-container-lowest));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 40%, transparent), 0 4px 12px rgba(25, 28, 30, 0.06);
 }
 
 .card-top {
@@ -242,39 +262,41 @@ function handleDifficultyChange(difficulty: Difficulty | null) { emit('changeDif
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .card-name {
   margin: 0;
   font-size: 13px;
   font-weight: 600;
-  color: #e6edf3;
+  color: var(--on-surface);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-family: 'Inter', sans-serif;
 }
 
 .card-difficulty {
   font-size: 10px;
   font-weight: 600;
-  padding: 1px 7px;
-  border-radius: 8px;
+  padding: 2px 8px;
+  border-radius: 10px;
   color: var(--diff-color);
   background: color-mix(in srgb, var(--diff-color) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--diff-color) 20%, transparent);
   flex-shrink: 0;
+  font-family: 'Inter', sans-serif;
 }
 
 .card-desc {
-  margin: 0 0 8px;
+  margin: 0 0 10px;
   font-size: 11px;
-  color: #8b949e;
-  line-height: 1.4;
+  color: var(--on-surface-variant);
+  line-height: 1.5;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  font-family: 'Inter', sans-serif;
 }
 
 .card-meta {
@@ -288,13 +310,15 @@ function handleDifficultyChange(difficulty: Difficulty | null) { emit('changeDif
   font-size: 10px;
   padding: 1px 6px;
   border-radius: 4px;
-  background: rgba(88, 166, 255, 0.08);
-  color: #58a6ff;
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
+  color: var(--primary);
+  font-family: 'Inter', sans-serif;
 }
 
 .meta-stat {
   font-size: 10px;
-  color: #6e7681;
+  color: var(--on-surface-variant);
+  font-family: 'Inter', sans-serif;
 }
 
 /* 空状态 */
@@ -304,22 +328,24 @@ function handleDifficultyChange(difficulty: Difficulty | null) { emit('changeDif
   align-items: center;
   gap: 8px;
   padding: 20px;
-  color: #8b949e;
+  color: var(--on-surface-variant);
   font-size: 13px;
 }
 
 .clear-btn {
   padding: 6px 14px;
-  border: 1px solid rgba(48, 54, 61, 0.6);
-  border-radius: 6px;
-  background: transparent;
-  color: #58a6ff;
+  border-radius: 8px;
+  background: var(--surface-container-high);
+  color: var(--primary);
   cursor: pointer;
   font-size: 12px;
+  font-family: 'Inter', sans-serif;
+  font-weight: 500;
+  border: none;
   transition: all 0.15s;
 }
 
 .clear-btn:hover {
-  background: rgba(88, 166, 255, 0.08);
+  background: var(--surface-container-highest);
 }
 </style>

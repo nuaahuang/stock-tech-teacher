@@ -33,18 +33,9 @@ const showWelcome = computed(() => !props.contentTitle || !currentPageComponent.
 
 <template>
   <main class="app-main">
-    <div v-if="contentTitle" class="main-header">
-      <div class="main-title-group">
-        <h1 class="main-title">{{ contentTitle }}</h1>
-        <div class="main-breadcrumb">
-          <a href="#">{{ navLabel || '首页' }}</a>
-          <span class="main-breadcrumb-sep">/</span>
-          <span>{{ contentTitle }}</span>
-        </div>
-      </div>
-    </div>
+    
 
-    <div class="main-content">
+    <div class="main-content" :class="{ 'main-content--fullpage': currentPageComponent }">
       <WelcomePage v-if="showWelcome" />
       <template v-else-if="currentPageComponent">
         <suspense>

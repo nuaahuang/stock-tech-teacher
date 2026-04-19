@@ -15,8 +15,8 @@ const disclaimerText = '市场有风险，投资需谨慎'
   bottom: 0;
   left: 0;
   right: 0;
-  background: rgba(0, 0, 0, 0.8);
-  color: #fbbf24;
+  background: var(--color-surface-container-low, #F2F4F7);
+  color: #9E3500;
   padding: 0.5rem 1rem;
   font-size: 0.875rem;
   display: flex;
@@ -24,6 +24,7 @@ const disclaimerText = '市场有风险，投资需谨慎'
   justify-content: center;
   gap: 0.5rem;
   z-index: 9999;
+  font-family: 'Inter', sans-serif;
 }
 
 .icon {

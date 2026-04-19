@@ -81,7 +81,7 @@ watch(() => props.data, () => {
   position: relative;
   width: 100%;
   min-height: 400px;
-  background: v-bind('mergedConfig.theme === "dark" ? "#1a1a2e" : "#ffffff"');
+  background: #FFFFFF;
   border-radius: 8px;
   overflow: hidden;
 }

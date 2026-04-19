@@ -57,7 +57,7 @@ function onInput(event: Event) {
 <style scoped>
 .parameter-slider {
   padding: 0.75rem;
-  background: rgba(0, 0, 0, 0.2);
+  background: var(--color-surface-container-lowest, #FFFFFF);
   border-radius: 8px;
 }
 
@@ -68,14 +68,17 @@ function onInput(event: Event) {
 }
 
 .label {
-  font-size: 0.875rem;
-  color: #888;
+  font-size: 0.75rem;
+  color: var(--color-text-muted, #6B7280);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .value {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #2196f3;
+  color: #0049DB;
+  font-family: 'JetBrains Mono', monospace;
 }
 
 .slider-track-container {
@@ -95,14 +98,14 @@ function onInput(event: Event) {
 .slider-track {
   width: 100%;
   height: 8px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--color-surface-container-high, #E6E8EB);
   border-radius: 4px;
   overflow: hidden;
 }
 
 .slider-fill {
   height: 100%;
-  background: linear-gradient(90deg, #2196f3, #21cbf3);
+  background: linear-gradient(90deg, #0049DB, #2962FF);
   border-radius: 4px;
   transition: width 0.1s;
 }

@@ -2,16 +2,19 @@
 /**
  * MACD 教学页面主组件
  * 整合信息面板、图表容器和案例库
+ * 设计规范: 分析工坊 v2.0 — 冷峻临床光谱 + 无线条铁律
  */
 
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useCaseStore } from '@/stores/case.store'
+import { useAnimationStore } from '@/stores/animation.store'
 import MacdInfoPanel from './MacdInfoPanel.vue'
 import MacdChartContainer from './MacdChartContainer.vue'
 import CaseLibrary from './CaseLibrary.vue'
 import type { CaseCategory, Difficulty, Feature } from '@/core/macd/types'
 
 const caseStore = useCaseStore()
+const animationStore = useAnimationStore()
 
 // 状态
 const isMobile = ref(window.innerWidth < 768)
@@ -87,51 +90,65 @@ onUnmounted(() => {
 
     <!-- 主内容 -->
     <template v-if="!isLoading && !error">
-      <!-- 桌面端布局 -->
+      <!-- 桌面端布局: 上: 图表 + 侧边栏并排 | 下: 案例库全宽 -->
       <div v-if="!isMobile" class="main-layout">
-        <!-- 左侧信息面板 -->
-        <aside class="left-panel">
-          <MacdInfoPanel />
-        </aside>
-
-        <!-- 右侧内容区 -->
-        <main class="right-panel">
-          <!-- 图表容器 -->
-          <div class="chart-container">
+        <!-- 上: 图表区 + 侧边栏 -->
+        <div class="top-row">
+          <!-- 图表区域 -->
+          <div class="chart-zone">
             <MacdChartContainer
               ref="chartContainerRef"
               :features="features"
               :highlight-index="highlightIndex"
-              @jump-to-feature="handleJumpToFeature"
               @clear-highlight="handleClearHighlight"
             />
           </div>
 
-          <!-- 案例库区域 -->
-          <div class="case-library-section">
-            <CaseLibrary
-              :case-list="caseStore.filteredCaseList"
-              :current-case-id="currentCaseId"
-              :category="caseStore.categoryFilter"
-              :difficulty="caseStore.difficultyFilter"
-              @select-case="handleSelectCase"
-              @change-category="handleCategoryChange"
-              @change-difficulty="handleDifficultyChange"
+          <!-- 侧边信息面板 -->
+          <aside class="info-panel">
+            <MacdInfoPanel
+              :features="features"
+              :current-index="animationStore.currentIndex"
+              @clear-highlight="handleClearHighlight"
             />
-          </div>
-        </main>
+          </aside>
+        </div>
+
+        <!-- 下: 案例库全宽 -->
+        <div class="case-zone">
+          <CaseLibrary
+            :case-list="caseStore.filteredCaseList"
+            :current-case-id="currentCaseId"
+            :category="caseStore.categoryFilter"
+            :difficulty="caseStore.difficultyFilter"
+            @select-case="handleSelectCase"
+            @change-category="handleCategoryChange"
+            @change-difficulty="handleDifficultyChange"
+          />
+        </div>
       </div>
 
       <!-- 移动端布局 -->
       <div v-else class="mobile-layout">
-        <div class="mobile-chart">
-          <MacdChartContainer
-            ref="chartContainerRef"
-            :features="features"
-            :highlight-index="highlightIndex"
-            @jump-to-feature="handleJumpToFeature"
-            @clear-highlight="handleClearHighlight"
-          />
+        <div class="mobile-top-row">
+          <!-- 图表区域 -->
+          <div class="mobile-chart">
+            <MacdChartContainer
+              ref="chartContainerRef"
+              :features="features"
+              :highlight-index="highlightIndex"
+              @clear-highlight="handleClearHighlight"
+            />
+          </div>
+          <!-- 侧边信息面板 -->
+          <aside class="mobile-info-panel">
+            <MacdInfoPanel
+              :features="features"
+              :current-index="-1"
+              @jump-to-feature="handleJumpToFeature"
+              @clear-highlight="handleClearHighlight"
+            />
+          </aside>
         </div>
         <div class="mobile-case-library">
           <CaseLibrary
@@ -150,79 +167,147 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* 分析工坊 v2.0 色彩令牌 */
 .macd-teaching-page {
+  --surface: #F7F9FC;
+  --surface-container-low: #F2F4F7;
+  --surface-container-lowest: #FFFFFF;
+  --surface-container-high: #E6E8EB;
+  --surface-container-highest: #D1D3D6;
+  --primary: #0049DB;
+  --primary-container: #2962FF;
+  --on-primary: #FFFFFF;
+  --on-surface: #191C1E;
+  --on-surface-variant: #44474E;
+  --outline-variant: #C3C5D8;
+  --tertiary-warn: #9E3500;
+  --tertiary-success: #2E7D32;
+
   width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: #0d1117;
+  background: var(--surface);
 }
 
-/* 桌面端布局 */
+/* 桌面端布局: 上: 图表+侧边栏并排 | 下: 案例库全宽 */
 .main-layout {
   display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
   overflow: hidden;
 }
 
-.left-panel {
+/* 上排: 图表区 + 侧边栏, 图表占主导 */
+.top-row {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  gap: 0;
+}
+
+/* 图表区域: 占主要空间, 留足够高度给图表 */
+.chart-zone {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.chart-zone > * {
+  height: 100%;
+}
+
+/* 侧边信息面板: 白色卡片风格, 与图表区对齐 */
+.info-panel {
   width: 300px;
   min-width: 280px;
   max-width: 340px;
+  flex-shrink: 0;
   overflow-y: auto;
-  border-right: 1px solid rgba(48, 54, 61, 0.8);
-  background: #0d1117;
+  background: var(--surface);
+  padding: 16px 0 0 0;
+  /* 无线条铁律: 无border-left, 用色调偏移 */
 }
 
-.left-panel::-webkit-scrollbar {
+.info-panel :deep(> *) {
+  background: var(--surface-container-lowest, #FFFFFF);
+  border-radius: 8px;
+  margin: 0 12px;
+}
+
+.info-panel::-webkit-scrollbar {
   width: 4px;
 }
-.left-panel::-webkit-scrollbar-track {
+.info-panel::-webkit-scrollbar-track {
   background: transparent;
 }
-.left-panel::-webkit-scrollbar-thumb {
-  background: rgba(88, 166, 255, 0.2);
+.info-panel::-webkit-scrollbar-thumb {
+  background: var(--outline-variant);
+  opacity: 0.2;
   border-radius: 4px;
 }
 
-.right-panel {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  background: #0d1117;
-}
-
-.chart-container {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.case-library-section {
+/* 案例库区域: 白色卡片风格, 与图表区统一 */
+.case-zone {
   flex-shrink: 0;
-  border-top: 1px solid rgba(48, 54, 61, 0.8);
-  background: #161b22;
+  overflow-y: auto;
+  background: var(--surface);
+  padding: 0 var(--spacing-md, 16px);
 }
 
-/* 移动端布局 */
+.case-zone :deep(> *) {
+  background: var(--surface-container-lowest, #FFFFFF);
+  border-radius: 8px;
+  margin-top: 12px;
+}
+
+.case-zone::-webkit-scrollbar {
+  width: 4px;
+}
+.case-zone::-webkit-scrollbar-track {
+  background: transparent;
+}
+.case-zone::-webkit-scrollbar-thumb {
+  background: var(--outline-variant);
+  opacity: 0.2;
+  border-radius: 4px;
+}
+
+/* 移动端布局: 图表+侧边栏上下叠放 | 案例库 */
 .mobile-layout {
   display: flex;
   flex-direction: column;
   height: 100%;
+  overflow: hidden;
+}
+
+.mobile-top-row {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .mobile-chart {
   flex: 1;
-  min-height: 200px;
+  min-height: 0;
   overflow: hidden;
+}
+
+.mobile-info-panel {
+  width: 260px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  background: var(--surface-container-low);
 }
 
 .mobile-case-library {
   flex-shrink: 0;
-  background: #161b22;
-  border-top: 1px solid rgba(48, 54, 61, 0.8);
+  overflow-y: auto;
+  background: var(--surface-container-low);
 }
 
 /* 加载状态 */
@@ -233,22 +318,23 @@ onUnmounted(() => {
   justify-content: center;
   height: 100%;
   gap: 16px;
-  background: #0d1117;
+  background: var(--surface);
 }
 
 .loading-spinner {
   width: 36px;
   height: 36px;
-  border: 2px solid rgba(48, 54, 61, 0.8);
-  border-top-color: #58a6ff;
+  border: 2px solid var(--surface-container-high);
+  border-top-color: var(--primary);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
 
 .loading-text {
   font-size: 13px;
-  color: #8b949e;
+  color: var(--on-surface-variant);
   letter-spacing: 0.02em;
+  font-family: 'Inter', sans-serif;
 }
 
 @keyframes spin {
@@ -263,15 +349,15 @@ onUnmounted(() => {
   justify-content: center;
   height: 100%;
   gap: 12px;
-  background: #0d1117;
-  color: #f85149;
+  background: var(--surface);
+  color: #D32F2F;
 }
 
 .error-icon {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: rgba(248, 81, 73, 0.15);
+  background: rgba(211, 47, 47, 0.08);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -281,16 +367,19 @@ onUnmounted(() => {
 
 .error-retry-btn {
   padding: 8px 20px;
-  border: 1px solid rgba(248, 81, 73, 0.4);
-  border-radius: 6px;
-  background: rgba(248, 81, 73, 0.1);
-  color: #f85149;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--primary), var(--primary-container));
+  color: var(--on-primary);
   cursor: pointer;
   font-size: 13px;
+  font-family: 'Inter', sans-serif;
+  font-weight: 500;
+  border: none;
   transition: all 0.2s;
 }
 
 .error-retry-btn:hover {
-  background: rgba(248, 81, 73, 0.2);
+  opacity: 0.9;
+  box-shadow: 0 4px 16px rgba(0, 73, 219, 0.25);
 }
 </style>

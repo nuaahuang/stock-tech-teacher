@@ -384,7 +384,7 @@ export interface MACDChartColors {
   watermarkColor: string
 }
 
-/** 暗色主题颜色配置 */
+/** 分析工坊亮色主题颜色配置（统一使用亮色） */
 export const DARK_THEME_COLORS: MACDChartColors = {
   difColor: '#2962FF',
   deaColor: '#FF6D00',
@@ -392,14 +392,14 @@ export const DARK_THEME_COLORS: MACDChartColors = {
   histogramDownColor: '#26a69a',  // 绿色（零轴下方）
   klineUpColor: '#ef5350',         // 红色（K线上涨）
   klineDownColor: '#26a69a',      // 绿色（K线下跌）
-  zeroAxisColor: '#666666',
-  priceColor: '#2196F3',
-  backgroundColor: '#1a1a2e',
-  textColor: '#e0e0e0',
-  watermarkColor: 'rgba(255, 255, 255, 0.3)',
+  zeroAxisColor: '#C3C5D8',
+  priceColor: '#2962FF',
+  backgroundColor: '#FFFFFF',
+  textColor: '#44474E',
+  watermarkColor: 'rgba(0, 0, 0, 0.08)',
 }
 
-/** 亮色主题颜色配置 */
+/** 亮色主题颜色配置（分析工坊 v2.0） */
 export const LIGHT_THEME_COLORS: MACDChartColors = {
   difColor: '#2962FF',
   deaColor: '#FF6D00',
@@ -407,11 +407,11 @@ export const LIGHT_THEME_COLORS: MACDChartColors = {
   histogramDownColor: '#26a69a',  // 绿色（零轴下方）
   klineUpColor: '#ef5350',         // 红色（K线上涨）
   klineDownColor: '#26a69a',      // 绿色（K线下跌）
-  zeroAxisColor: '#999999',
-  priceColor: '#1976D2',
-  backgroundColor: '#ffffff',
-  textColor: '#333333',
-  watermarkColor: 'rgba(0, 0, 0, 0.3)',
+  zeroAxisColor: '#C3C5D8',
+  priceColor: '#2962FF',
+  backgroundColor: '#FFFFFF',
+  textColor: '#44474E',
+  watermarkColor: 'rgba(0, 0, 0, 0.08)',
 }
 
 // ============================================

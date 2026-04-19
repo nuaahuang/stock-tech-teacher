@@ -36,9 +36,10 @@ function toggleIndicator(name: string) {
 
 <style scoped>
 .indicator-pane {
-  background: rgba(0, 0, 0, 0.3);
+  background: var(--color-surface-container-lowest, #FFFFFF);
   border-radius: 8px;
   padding: 1rem;
+  box-shadow: 0 8px 24px -4px rgba(25, 28, 30, 0.06);
 }
 
 .indicator-header {
@@ -47,8 +48,10 @@ function toggleIndicator(name: string) {
 
 .title {
   font-weight: 600;
-  color: #888;
-  font-size: 0.875rem;
+  color: var(--color-text-secondary, #44474E);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .indicator-list {
@@ -64,18 +67,17 @@ function toggleIndicator(name: string) {
   font-weight: 500;
   cursor: pointer;
   transition: all 0.2s;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #888;
+  background: var(--color-surface-container-high, #E6E8EB);
+  border: none;
+  color: var(--color-text-secondary, #44474E);
 }
 
 .indicator-btn.active {
-  background: rgba(30, 144, 255, 0.2);
-  border-color: #2196f3;
-  color: #2196f3;
+  background: rgba(0, 73, 219, 0.08);
+  color: #0049DB;
 }
 
 .indicator-btn:hover {
-  background: rgba(255, 255, 255, 0.15);
+  background: var(--color-surface-container-highest, #D1D3D6);
 }
 </style>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 子指标开关组件
- * 控制 DIF 线、DEA 线、MACD 柱、零轴、价格标签的显示/隐藏
+ * 设计规范: 分析工坊 v2.0 — chip 样式, 发光指示, 幽灵边框
  */
 
 import { computed } from 'vue'
@@ -14,31 +14,31 @@ const indicatorConfigs = computed(() => [
   {
     key: 'dif' as SubIndicatorType,
     label: 'DIF',
-    color: '#58a6ff',
+    color: '#2962FF',
     visible: macdStore.visibility.dif,
   },
   {
     key: 'dea' as SubIndicatorType,
     label: 'DEA',
-    color: '#f0883e',
+    color: '#E65100',
     visible: macdStore.visibility.dea,
   },
   {
     key: 'histogram' as SubIndicatorType,
-    label: '柱',
-    color: '#3fb950',
+    label: 'HIST',
+    color: '#2E7D32',
     visible: macdStore.visibility.histogram,
   },
   {
     key: 'zeroAxis' as SubIndicatorType,
-    label: '零轴',
-    color: '#8b949e',
+    label: 'ZERO',
+    color: '#44474E',
     visible: macdStore.visibility.zeroAxis,
   },
   {
     key: 'priceLabel' as SubIndicatorType,
-    label: '价格',
-    color: '#58a6ff',
+    label: 'PRICE',
+    color: '#2962FF',
     visible: macdStore.visibility.priceLabel,
   },
 ])
@@ -63,10 +63,10 @@ function toggleIndicator(key: SubIndicatorType) {
       @keydown.enter="toggleIndicator(indicator.key)"
       @keydown.space.prevent="toggleIndicator(indicator.key)"
     >
-      <!-- 开关指示点 -->
+      <!-- 发光指示点 -->
       <div class="toggle-dot" :class="{ on: indicator.visible }" :style="{ '--dot-color': indicator.color }" />
 
-      <!-- 标签 -->
+      <!-- 标签: 全大写 -->
       <span class="indicator-label">{{ indicator.label }}</span>
     </div>
   </div>
@@ -74,6 +74,14 @@ function toggleIndicator(key: SubIndicatorType) {
 
 <style scoped>
 .sub-indicator-toggle {
+  --surface-container-lowest: #FFFFFF;
+  --surface-container-high: #E6E8EB;
+  --surface-container-highest: #D1D3D6;
+  --primary: #0049DB;
+  --on-surface: #191C1E;
+  --on-surface-variant: #44474E;
+  --outline-variant: #C3C5D8;
+
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
@@ -84,48 +92,55 @@ function toggleIndicator(key: SubIndicatorType) {
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  border-radius: 6px;
-  background: rgba(22, 27, 34, 0.6);
-  border: 1px solid rgba(48, 54, 61, 0.4);
+  border-radius: 8px;
+  background: var(--surface-container-lowest);
+  /* 幽灵边框: 20% outline_variant */
+  border: 1px solid color-mix(in srgb, var(--outline-variant) 20%, transparent);
   cursor: pointer;
   transition: all 0.15s;
   user-select: none;
 }
 
 .indicator-item:hover {
-  background: rgba(22, 27, 34, 0.9);
+  background: var(--surface-container-highest);
+  border-color: transparent;
 }
 
 .indicator-item.active {
-  border-color: rgba(88, 166, 255, 0.2);
-  background: rgba(22, 27, 34, 0.9);
+  border-color: color-mix(in srgb, var(--primary) 20%, transparent);
+  background: var(--surface-container-lowest);
 }
 
 .indicator-item:focus {
   outline: none;
-  box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.3);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 30%, transparent);
 }
 
+/* 发光指示点 */
 .toggle-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: rgba(139, 148, 158, 0.3);
+  background: color-mix(in srgb, var(--outline-variant) 30%, transparent);
   transition: all 0.15s;
 }
 
 .toggle-dot.on {
   background: var(--dot-color);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--dot-color) 40%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--dot-color) 35%, transparent);
 }
 
+/* 全大写标签 */
 .indicator-label {
-  font-size: 11px;
-  font-weight: 500;
-  color: #8b949e;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--on-surface-variant);
+  font-family: 'Inter', sans-serif;
 }
 
 .indicator-item.active .indicator-label {
-  color: #c9d1d9;
+  color: var(--on-surface);
 }
 </style>

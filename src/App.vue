@@ -21,8 +21,7 @@ const {
   setActiveItem,
 } = useNavigation();
 
-// 侧边栏折叠状态
-const sidebarCollapsed = ref(false);
+// 侧边栏状态
 const mobileSidebarOpen = ref(false);
 
 // 响应式检测
@@ -50,18 +49,9 @@ function handleItemChange(id: string) {
   setActiveItem(id);
 }
 
-function toggleSidebarCollapse() {
-  if (isMobile.value) {
-    mobileSidebarOpen.value = !mobileSidebarOpen.value;
-  } else {
-    sidebarCollapsed.value = !sidebarCollapsed.value;
-  }
-}
-
 // 布局类名
 const layoutClass = computed(() => ({
   'app-layout': true,
-  'sidebar-collapsed': !isMobile.value && sidebarCollapsed.value,
 }));
 </script>
 
@@ -102,10 +92,8 @@ const layoutClass = computed(() => ({
         <SidebarNav
           :groups="currentSidebarGroups"
           :active-item-id="activeItemId"
-          :collapsed="!isMobile && sidebarCollapsed"
           :class="{ 'mobile-open': mobileSidebarOpen }"
           @item-change="handleItemChange"
-          @toggle-collapse="toggleSidebarCollapse"
         />
       </div>
 

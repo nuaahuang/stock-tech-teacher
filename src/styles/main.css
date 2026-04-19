@@ -1,9 +1,10 @@
 :root {
-  --color-bg-primary: #1a1a2e;
-  --color-bg-secondary: #16213e;
-  --color-text-primary: #e0e0e0;
-  --color-text-secondary: #888888;
-  --color-border: rgba(255, 255, 255, 0.1);
+  /* 分析工坊 v2.0 色彩令牌 - 全局基底 */
+  --color-bg-primary: #F7F9FC;
+  --color-bg-secondary: #F2F4F7;
+  --color-text-primary: #191C1E;
+  --color-text-secondary: #44474E;
+  --color-border: rgba(195, 197, 216, 0.2);
   --color-bullish: #26a69a;
   --color-bearish: #ef5350;
   --color-volume: #808080;
@@ -16,7 +17,7 @@
 }
 
 html {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', sans-serif;
   font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -24,7 +25,8 @@ html {
 }
 
 body {
-  background: linear-gradient(135deg, var(--color-bg-primary) 0%, var(--color-bg-secondary) 100%);
+  /* surface 基底: 无渐变, 冷峻临床光谱 */
+  background: var(--color-bg-primary);
   color: var(--color-text-primary);
   min-height: 100vh;
 }
@@ -34,19 +36,19 @@ body {
 }
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 5px;
+  height: 5px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-bg-secondary);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-text-secondary);
+  background: rgba(195, 197, 216, 0.3);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-primary);
+  background: rgba(195, 197, 216, 0.5);
 }
