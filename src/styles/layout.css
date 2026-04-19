@@ -3,11 +3,10 @@
    设计规范: 冷峻临床光谱 + 无线条铁律 + 表面层级嵌套
    ============================================ */
 
-::root {
+:root {
   /* 布局尺寸 */
   --header-height: 60px;
   --sidebar-width: 260px;
-  --sidebar-collapsed-width: 72px;
 
   /* 分析工坊色彩令牌 */
   --color-primary: #0049DB;
@@ -284,12 +283,20 @@
    侧边栏 - surface_container_low, 无线条铁律
    ============================================ */
 
-.app-sidebar {
+/* 侧边栏外层包裹: 参与 grid 布局 */
+.app-sidebar-wrapper {
   grid-area: sidebar;
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-sidebar {
+  display: flex;
+  flex-direction: column;
   /* 100svh 最小安全视口高度, 跨浏览器兼容 Mac Dock */
-  height: calc(100svh - var(--header-height));
+  height: 100%;
   background: var(--color-surface);
   /* 无线条铁律: 用色调偏移+阴影替代 border-right */
   overflow: hidden;
@@ -311,110 +318,10 @@
   overflow: hidden;
 }
 
-/* 侧边栏品牌区域 */
-.sidebar-brand {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: var(--spacing-xl) var(--spacing-md) var(--spacing-lg);
-  /* 无线条铁律: 无border-bottom */
-  background: linear-gradient(180deg, var(--color-primary-bg) 0%, transparent 100%);
-}
-
-.sidebar-brand-icon {
-  width: 52px;
-  height: 52px;
-  background: linear-gradient(135deg, #0049DB 0%, #2962FF 100%);
-  border-radius: var(--radius-lg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  color: white;
-  font-weight: 700;
-  box-shadow: 0 6px 18px rgba(0, 73, 219, 0.22);
-  margin-bottom: var(--spacing-sm);
-}
-
-.sidebar-brand-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  text-align: center;
-  letter-spacing: 0.01em;
-  font-family: var(--font-sans);
-}
-
-.sidebar-brand-subtitle {
-  font-size: 11px;
-  color: var(--color-text-muted);
-  margin-top: 2px;
-  font-family: var(--font-sans);
-}
-
-.sidebar-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--spacing-md) var(--spacing-md) var(--spacing-sm);
-}
-
-/* 品牌标识区 */
-.sidebar-brand-mark {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-sm);
-  min-width: 0;
-}
-
-.sidebar-brand-icon {
-  width: 36px;
-  height: 36px;
-  background: linear-gradient(135deg, #0049DB 0%, #2962FF 100%);
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(0, 73, 219, 0.2);
-}
-
-.sidebar-brand-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-text-primary);
-  letter-spacing: -0.01em;
-  font-family: var(--font-sans);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.sidebar-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: var(--color-surface-container-high);
-  color: var(--color-text-muted);
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  flex-shrink: 0;
-}
-
-.sidebar-toggle:hover {
-  background: var(--color-surface-container-highest);
-  color: var(--color-primary);
-}
-
 .sidebar-content {
   flex: 1;
   overflow-y: auto;
-  padding: var(--spacing-sm) var(--spacing-md);
+  padding: var(--spacing-md);
 }
 
 .sidebar-content::-webkit-scrollbar {
@@ -433,54 +340,6 @@
 
 .sidebar-content::-webkit-scrollbar-thumb:hover {
   background: var(--color-text-disabled);
-}
-
-/* 侧边栏折叠状态 */
-.app-sidebar.collapsed {
-  width: var(--sidebar-collapsed-width);
-  padding: 6px 6px 6px 0;
-}
-
-.app-sidebar.collapsed .sidebar-content-inner {
-  border-radius: 6px;
-}
-
-.app-sidebar.collapsed .sidebar-brand {
-  padding: var(--spacing-md) var(--spacing-sm);
-}
-
-.app-sidebar.collapsed .sidebar-brand-subtitle,
-.app-sidebar.collapsed .sidebar-brand-name {
-  display: none;
-}
-
-/* 折叠时 header 居中，隐藏文字，保留品牌图标和 toggle */
-.app-sidebar.collapsed .sidebar-header {
-  flex-direction: column;
-  gap: var(--spacing-sm);
-  padding: var(--spacing-md) var(--spacing-sm) var(--spacing-sm);
-}
-
-.app-sidebar.collapsed .sidebar-brand-mark {
-  justify-content: center;
-}
-
-.app-sidebar.collapsed .sidebar-brand-label {
-  display: none;
-}
-
-.app-sidebar.collapsed .sidebar-brand-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
-}
-
-.app-sidebar.collapsed .sidebar-brand-icon Icon {
-  font-size: 18px;
-}
-
-.app-sidebar.collapsed .sidebar-toggle {
-  margin: 0 auto;
 }
 
 /* 分组标题: label-md 全大写 */
@@ -605,43 +464,6 @@
   transform: translateX(0);
 }
 
-/* 侧边栏折叠时隐藏文字 */
-.app-sidebar.collapsed .sidebar-brand-subtitle,
-.app-sidebar.collapsed .sidebar-brand-name,
-.app-sidebar.collapsed .sidebar-group-title span,
-.app-sidebar.collapsed .sidebar-item-label,
-.app-sidebar.collapsed .sidebar-item-arrow,
-.app-sidebar.collapsed .sidebar-group-arrow {
-  display: none;
-}
-
-.app-sidebar.collapsed .sidebar-items {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: var(--spacing-xs) 0;
-}
-
-.app-sidebar.collapsed .sidebar-item {
-  justify-content: center;
-  padding: 10px;
-}
-
-.app-sidebar.collapsed .sidebar-item-icon {
-  margin: 0;
-}
-
-.app-sidebar.collapsed .sidebar-brand {
-  padding: var(--spacing-lg) var(--spacing-md);
-}
-
-.app-sidebar.collapsed .sidebar-brand-icon {
-  width: 42px;
-  height: 42px;
-  font-size: 16px;
-  border-radius: var(--radius-md);
-}
-
 /* ============================================
    主内容区 - surface 基底, 独立滚动
    ============================================ */
@@ -650,8 +472,7 @@
   grid-area: main;
   display: flex;
   flex-direction: column;
-  /* 100svh 最小安全视口高度, 跨浏览器兼容 Mac Dock */
-  height: calc(100svh - var(--header-height));
+  min-height: 0;
   overflow: hidden;
   background: var(--color-surface);
 }
@@ -793,7 +614,7 @@
       "main";
   }
 
-  .app-sidebar {
+  .app-sidebar-wrapper {
     position: fixed;
     top: var(--header-height);
     left: 0;
@@ -805,17 +626,8 @@
     box-shadow: var(--shadow-xl);
   }
 
-  .app-sidebar.mobile-open {
+  .app-sidebar-wrapper.mobile-open {
     transform: translateX(0);
-  }
-
-  .app-sidebar.overlay {
-    background: rgba(0, 0, 0, 0.5);
-  }
-
-  .app-sidebar.overlay .sidebar-content {
-    width: var(--sidebar-width);
-    background: var(--color-surface-container-low);
   }
 
   .sidebar-overlay {

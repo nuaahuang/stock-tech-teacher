@@ -82,7 +82,10 @@ const layoutClass = computed(() => ({
       <!-- 侧边栏 -->
       <div
         class="app-sidebar-wrapper"
-        :class="{ 'mobile-overlay': isMobile && mobileSidebarOpen }"
+        :class="{
+          'mobile-overlay': isMobile && mobileSidebarOpen,
+          'mobile-open': isMobile && mobileSidebarOpen
+        }"
       >
         <div
           v-if="isMobile && mobileSidebarOpen"
@@ -92,7 +95,6 @@ const layoutClass = computed(() => ({
         <SidebarNav
           :groups="currentSidebarGroups"
           :active-item-id="activeItemId"
-          :class="{ 'mobile-open': mobileSidebarOpen }"
           @item-change="handleItemChange"
         />
       </div>
@@ -174,16 +176,13 @@ const layoutClass = computed(() => ({
     top: var(--header-height);
     left: 0;
     bottom: 0;
+    width: var(--sidebar-width);
     z-index: var(--z-sidebar);
-  }
-
-  .app-sidebar {
-    position: relative;
     transform: translateX(-100%);
     transition: transform var(--transition-normal);
   }
 
-  .app-sidebar.mobile-open {
+  .app-sidebar-wrapper.mobile-open {
     transform: translateX(0);
   }
 }

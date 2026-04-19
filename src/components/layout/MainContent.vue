@@ -33,9 +33,7 @@ const showWelcome = computed(() => !props.contentTitle || !currentPageComponent.
 
 <template>
   <main class="app-main">
-    
-
-    <div class="main-content" :class="{ 'main-content--fullpage': currentPageComponent }">
+    <div class="main-content main-content--fullpage">
       <WelcomePage v-if="showWelcome" />
       <template v-else-if="currentPageComponent">
         <suspense>
