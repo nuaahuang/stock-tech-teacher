@@ -5,10 +5,11 @@
  * 设计规范: 分析工坊 v2.0 — 玻璃拟态 tooltip + chip 样式跳转条
  */
 
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useAnimationStore } from '@/stores/animation.store'
 import type { Feature, Kline, IndicatorData } from './types'
 import MaChart from '@/components/charts/MaChart.vue'
+import EmaChart from '@/components/charts/EmaChart.vue'
 
 const props = withDefaults(defineProps<{
   config: {
@@ -29,11 +30,22 @@ const emit = defineEmits<{
 }>()
 
 const animationStore = useAnimationStore()
-const chartRef = ref<any>(null)
+const maChartRef = ref<any>(null)
+const emaChartRef = ref<any>(null)
 const tooltipVisible = ref(false)
 const tooltipPosition = ref({ x: 0, y: 0 })
 const hoveredFeature = ref<Feature | null>(null)
 const highlightedType = ref<string | null>(null)
+
+// 计算当前图表引用
+const chartRef = computed(() => {
+  if (props.config.meta.id === 'ma') {
+    return maChartRef.value
+  } else if (props.config.meta.id === 'ema') {
+    return emaChartRef.value
+  }
+  return null
+})
 
 // 跳转到特征点
 function scrollToFeature(index: number) {
@@ -158,17 +170,30 @@ defineExpose({ scrollToFeature, clearHighlight })
       @mouseleave="handleChartMouseLeave"
     >
       <!-- MA 图表 -->
-      <MaChart
-        v-if="config.meta.id === 'ma'"
-        ref="chartRef"
-        :kline-data="klines"
-        :ma-data="indicatorData as any[]"
-        :features="features"
-        :current-index="animationStore.currentIndex"
-        :is-playing="animationStore.isPlaying"
-        :visibility="visibility"
-        class="ma-chart"
-      />
+      <div v-if="config.meta.id === 'ma'" class="chart-wrapper">
+        <MaChart
+          ref="maChartRef"
+          :kline-data="klines"
+          :ma-data="indicatorData as any[]"
+          :features="features"
+          :current-index="animationStore.currentIndex"
+          :is-playing="animationStore.isPlaying"
+          :visibility="visibility"
+          class="ma-chart"
+        />
+      </div>
+      <!-- EMA 图表 -->
+      <div v-else-if="config.meta.id === 'ema'" class="chart-wrapper">
+        <EmaChart
+          ref="emaChartRef"
+          :klines="klines"
+          :indicator-data="indicatorData"
+          :features="features"
+          :params="{}"
+          :visibility="visibility"
+          class="ema-chart"
+        />
+      </div>
       <!-- 其他指标的占位符 -->
       <div v-else class="chart-placeholder">
         <p>图表组件 - {{ config.meta.name }}</p>
@@ -265,6 +290,11 @@ defineExpose({ scrollToFeature, clearHighlight })
   overflow: hidden;
   padding: 16px 16px 0px 16px;
   box-sizing: border-box;
+}
+
+.chart-wrapper {
+  width: 100%;
+  height: 100%;
 }
 
 .chart-placeholder {

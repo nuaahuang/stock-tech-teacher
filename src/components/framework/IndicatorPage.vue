@@ -70,7 +70,9 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
-  indicatorStore.reset()
+  // 不在这里 reset store，因为 MA/EMA 共用同一个 indicatorStore
+  // 切换时新页面 onMounted 可能在旧页面 onUnmounted 之前执行
+  // initialize() 内部会重新设置所有状态
 })
 </script>
 

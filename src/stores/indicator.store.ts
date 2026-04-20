@@ -131,13 +131,25 @@ export const useIndicatorStore = defineStore('indicator', () => {
 
   /**
    * 初始化指标配置
+   * 先重置状态，再加载新数据，防止 MA↔EMA 切换时旧数据残留
    */
   async function initialize(indicatorConfig: IndicatorConfig, initialCaseId?: string) {
+    // 先重置所有状态
+    config.value = null
+    caseList.value = []
+    currentCase.value = null
+    currentCaseId.value = null
+    isLoading.value = true
+    error.value = null
+    params.value = {}
+    visibility.value = {}
+    categoryFilter.value = null
+    difficultyFilter.value = null
+
+    // 设置新配置
     config.value = indicatorConfig
     params.value = { ...indicatorConfig.defaultParams }
     visibility.value = { ...indicatorConfig.defaultVisibility }
-    categoryFilter.value = null
-    difficultyFilter.value = null
 
     // 加载案例列表
     await loadCaseList(indicatorConfig.meta.id)
@@ -162,7 +174,7 @@ export const useIndicatorStore = defineStore('indicator', () => {
    */
   async function loadCase(caseId: string): Promise<boolean> {
     if (!config.value) {
-      error.value = '未初始化指标配置'
+      // 组件切换时可能会触发，不显示错误
       return false
     }
 

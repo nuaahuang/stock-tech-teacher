@@ -8,6 +8,7 @@ import type { CaseMeta, TeachingCase, Kline, IndicatorData } from '@/components/
 // 静态导入各指标的数据生成器
 import * as macdGenerator from '@/core/macd/dataGenerator'
 import * as maGenerator from '@/core/ma/dataGenerator'
+import * as emaGenerator from '@/core/ema/dataGenerator'
 
 /**
  * 获取案例元数据列表（统一入口）
@@ -18,6 +19,8 @@ export function getCaseMetadata(indicatorId: string): CaseMeta[] {
       return macdGenerator.getCaseMetadata()
     case 'ma':
       return maGenerator.getCaseMetadata()
+    case 'ema':
+      return emaGenerator.getCaseMetadata()
     default:
       console.warn(`未找到指标 ${indicatorId} 的数据生成器`)
       return []
@@ -50,6 +53,18 @@ export function getCaseById(indicatorId: string, caseId: string): TeachingCase |
           ...caseData,
           klineCount: caseData.klines.length,
           featureCount: caseData.features.length,
+        } as TeachingCase
+      }
+      return null
+    }
+    case 'ema': {
+      const caseData = emaGenerator.getCaseById(caseId)
+      if (caseData) {
+        return {
+          ...caseData,
+          klineCount: caseData.klines.length,
+          featureCount: caseData.features.length,
+          indicatorData: (caseData as any).emaData as IndicatorData[],
         } as TeachingCase
       }
       return null
